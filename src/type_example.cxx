@@ -41,6 +41,10 @@ auto TypeInterner::from_kind(TypeKind kind) -> Type* {
       return get_float32();
     case TypeKind::Float64:
       return get_float64();
+    case TypeKind::IntLiteral:
+      return get_int_literal();
+    case TypeKind::FloatLiteral:
+      return get_float_literal();
     default:
       return nullptr;
   }
