@@ -427,6 +427,75 @@ TEST(TypeCheckTest, InfersPointerFromAddressUnary) {
   ASSERT_EQ(addr_of_type->base->kind(), TypeKind::Int32);
 }
 
+TEST(TypeCheckTest, InfersPointerToPointer) {
+  CHECK_STMTS(stmts, R"(
+    x = 10
+    p_x = &x
+    p_p_x = &p_x
+    return p_p_x.*.*
+  )");
+
+  ASSERT_EQ(stmts.size(), 4);
+  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  ASSERT_NE(x_decl->declaration_type, nullptr);
+  ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Int32);
+
+  auto ptr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  ASSERT_NE(ptr_decl->declaration_type, nullptr);
+  ASSERT_EQ(ptr_decl->declaration_type->kind(), TypeKind::Pointer);
+
+  auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type);
+  ASSERT_EQ(ptr_decl_type->base->kind(), TypeKind::Int32);
+
+  auto ptr_ptr_decl = cast<VariableDeclarationStatement>(stmts.at(2).get());
+  ASSERT_NE(ptr_ptr_decl->declaration_type, nullptr);
+  ASSERT_EQ(ptr_ptr_decl->declaration_type->kind(), TypeKind::Pointer);
+
+  auto ptr_ptr_decl_type = cast<PointerType>(ptr_ptr_decl->declaration_type);
+  ASSERT_EQ(ptr_ptr_decl_type->base->kind(), TypeKind::Pointer);
+
+  auto inner_pointer = cast<PointerType>(ptr_ptr_decl_type->base);
+  ASSERT_EQ(inner_pointer->base->kind(), TypeKind::Int32);
+
+  auto ret_stmt = cast<ReturnStatement>(stmts.at(3).get());
+  ASSERT_NE(ret_stmt->expr_type, nullptr);
+  ASSERT_EQ(ret_stmt->expr_type->kind(), TypeKind::Int32);
+}
+
+TEST(TypeCheckTest, ChecksPointerToPointer) {
+  CHECK_STMTS(stmts, R"(
+    x: Int32 = 10
+    p_x: *Int32 = &x
+    p_p_x: **Int32 = &p_x
+    return p_p_x.*.*
+  )");
+
+  ASSERT_EQ(stmts.size(), 4);
+  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  ASSERT_NE(x_decl->declaration_type, nullptr);
+  ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Int32);
+
+  auto ptr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  ASSERT_NE(ptr_decl->declaration_type, nullptr);
+  ASSERT_EQ(ptr_decl->declaration_type->kind(), TypeKind::Pointer);
+
+  auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type);
+  ASSERT_EQ(ptr_decl_type->base->kind(), TypeKind::Int32);
+
+  auto ptr_ptr_decl = cast<VariableDeclarationStatement>(stmts.at(2).get());
+  ASSERT_NE(ptr_ptr_decl->declaration_type, nullptr);
+  ASSERT_EQ(ptr_ptr_decl->declaration_type->kind(), TypeKind::Pointer);
+
+  auto ptr_ptr_decl_type = cast<PointerType>(ptr_ptr_decl->declaration_type);
+  ASSERT_EQ(ptr_ptr_decl_type->base->kind(), TypeKind::Pointer);
+
+  auto inner_pointer = cast<PointerType>(ptr_ptr_decl_type->base);
+  ASSERT_EQ(inner_pointer->base->kind(), TypeKind::Int32);
+
+  auto ret_stmt = cast<ReturnStatement>(stmts.at(3).get());
+  ASSERT_NE(ret_stmt->expr_type, nullptr);
+  ASSERT_EQ(ret_stmt->expr_type->kind(), TypeKind::Int32);
+}
 TEST(TypeCheckTest, ThrowsOnNonPointerFromAddressUnary) {
   using ::testing::HasSubstr;
   using ::testing::Not;

@@ -110,24 +110,82 @@ auto Lexer::next_token() -> Token {
 }
 
 auto Lexer::parse_symbol() -> Token {
-  if (current() == '(') {
-    advance();
-    return {TokenType::LParen, "(", token_location};
+  switch (current()) {
+    case '(':
+      advance();
+      return {TokenType::LParen, "(", token_location};
+    case ')':
+      advance();
+      return {TokenType::RParen, ")", token_location};
+    case '+':
+      advance();
+      return {TokenType::Plus, "+", token_location};
+    case '-':
+      advance();
+      return {TokenType::Minus, "-", token_location};
+    case '*':
+      advance();
+      return {TokenType::Asterisk, "*", token_location};
+    case '/':
+      advance();
+      return {TokenType::ForwardSlash, "/", token_location};
+    case '=':
+      advance();
+      if (current() == '=') {
+        advance();
+        return {TokenType::Equals, "==", token_location};
+      } else {
+        return {TokenType::Assignment, "=", token_location};
+      }
+    case ':':
+      advance();
+      return {TokenType::Colon, ":", token_location};
+    case '<':
+      advance();
+      if (current() == '=') {
+        advance();
+        return {TokenType::LessThanEquals, "<=", token_location};
+      } else {
+        return {TokenType::LessThan, "<", token_location};
+      }
+    case '>':
+      advance();
+      if (current() == '=') {
+        advance();
+        return {TokenType::GreaterThanEquals, ">=", token_location};
+      } else {
+        return {TokenType::GreaterThan, ">", token_location};
+      }
+    case '!':
+      if (peek() == '=') {
+        advance();
+        advance();
+        return {TokenType::NotEquals, "!=", token_location};
+      } else {
+        throw LexerError(token_location, "Error: Unknown token: {}{}", '!',
+                         current());
+      }
+    case '[':
+      advance();
+      return {TokenType::LSquareBracket, "[", token_location};
+    case ']':
+      advance();
+      return {TokenType::RSquareBracket, "]", token_location};
+    case '&':
+      advance();
+      return {TokenType::Ampersand, "&", token_location};
+    case '.': {
+      if (peek() == '*') {
+        advance();
+        advance();
+        return {TokenType::DotStar, ".*", token_location};
+      } else {
+        throw LexerError(token_location, "Error: dot not implemented yet");
+      }
+    }
+    default:
+      throw LexerError(token_location, "Error: Unknown token: {}", current());
   }
-  if (current() == ')') {
-    advance();
-    return {TokenType::RParen, ")", token_location};
-  }
-
-  size_t start = index;
-  while (is_symbol_char(current())) advance();
-  auto word = data.substr(start, index - start);
-
-  if (auto found = SYMBOLS.find(word); found.has_value()) {
-    return {*found, word, token_location};
-  }
-
-  throw LexerError(token_location, "Error: Unknown token: {}", word);
 }
 
 auto Lexer::tokenise() -> Tokens {
