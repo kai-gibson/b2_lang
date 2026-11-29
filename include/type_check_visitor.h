@@ -147,8 +147,8 @@ class TypeCheckVisitor {
   /// This is basically the "YOU NEED TO RESOLVE NOW" wrapper.
   auto infer_expr_top_level(ASTNode* node) -> Type*;
 
-  auto resolve_literal_pair(const BinaryExpression* bin, Type* left,
-                            Type* right) -> Type*;
+  auto resolve_literal_pair(const BinaryExpression* bin, Type** left,
+                            Type** right) -> Type*;
 
   VariableScopeStack variable_scope_stack;
   std::unordered_map<std::string, Type*> function_map;

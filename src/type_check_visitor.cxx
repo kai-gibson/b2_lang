@@ -546,14 +546,15 @@ If a literal is involved, resolve to either concrete type or the best matching
 literal
  */
 auto TypeCheckVisitor::resolve_literal_pair(const BinaryExpression* bin,
-                                            Type* left, Type* right) -> Type* {
+                                            Type** left, Type** right)
+    -> Type* {
   auto it = LITERAL_PROMOTION_MAP.find(
-      Pair{.left = left->kind(), .right = right->kind()});
+      Pair{.left = (*left)->kind(), .right = (*right)->kind()});
   if (it == LITERAL_PROMOTION_MAP.end()) {
     throw TypeError(
         bin->source_location,
         "Left {} and right {} types are not compatible for operation {}",
-        left->kind(), right->kind(), bin->op);
+        (*left)->kind(), (*right)->kind(), bin->op);
   }
 
   auto found = context->type_interner.from_kind(it->second);
@@ -564,15 +565,15 @@ auto TypeCheckVisitor::resolve_literal_pair(const BinaryExpression* bin,
 
   // push concrete type down if one is found
   if (!is_literal(found)) {
-    if (is_literal(left)) {
+    if (is_literal(*left)) {
       check_expr(bin->lhs.get(), found);
     } else {
       check_expr(bin->rhs.get(), found);
     }
   }
 
-  left = found;
-  right = found;
+  *left = found;
+  *right = found;
   return found;
 }
 
@@ -584,7 +585,7 @@ auto TypeCheckVisitor::infer_expr_bin_expr(BinaryExpression* node) -> Type* {
   Type* resolved_type{};
 
   if (is_literal(left) || is_literal(right)) {
-    operand_type = resolve_literal_pair(node, left, right);
+    operand_type = resolve_literal_pair(node, &left, &right);
   }
 
   if (left->kind() != right->kind()) {
