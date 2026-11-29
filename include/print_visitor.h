@@ -60,14 +60,14 @@ struct PrintVisitor : public Visitor {
 
   void print_type(Type* resolved_type,
                   const std::string& name = "ResolvedType") {
-    if (resolved_type) {
-      auto print_node = printer.add_node(name);
-      printer.add_value(resolved_type->kind());
+    if (!resolved_type) return;
 
-      if (resolved_type->kind() == TypeKind::Pointer) {
-        auto ptr_node = printer.add_node("BaseType");
-        printer.add_value(cast<PointerType>(resolved_type)->base->kind());
-      }
+    auto print_node = printer.add_node(name);
+    printer.add_value(resolved_type->kind());
+
+    if (resolved_type->kind() == TypeKind::Pointer) {
+      auto base = cast<PointerType>(resolved_type)->base;
+      print_type(base, "BaseType");
     }
   }
 
