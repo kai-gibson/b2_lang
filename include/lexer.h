@@ -62,8 +62,9 @@ struct FileContents {
 
 class Lexer {
  public:
-  Lexer(FileContents file_contents) : data(file_contents.data) {
-    current_location.filename = file_contents.name;
+  Lexer(const std::string& file_name, const std::string& file_data)
+      : data(file_data) {
+    current_location.filename = file_name;
   }
 
   auto tokenise() -> Tokens;

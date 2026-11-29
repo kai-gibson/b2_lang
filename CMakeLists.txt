@@ -70,7 +70,7 @@ add_library(b2_lib OBJECT
     src/type_check_visitor.cxx
     src/codegen/code_generation_visitor.cxx
     src/codegen/operation_map.cxx
-    src/types.cxx
+    src/type_example.cxx
     src/operation.cxx
 )
 
@@ -80,6 +80,13 @@ target_link_libraries(b2_lib
 )
 
 add_executable(b2 src/main.cxx)
+
+#if(MSVC)
+#    target_compile_options(b2 PRIVATE $<$<CONFIG:Debug>:/fsanitize=address>)
+#else()
+#    target_compile_options(b2 PRIVATE $<$<CONFIG:Debug>:-fsanitize=address -fno-omit-frame-pointer>)
+#    target_link_options(b2 PRIVATE $<$<CONFIG:Debug>:-fsanitize=address>)
+#endif()
 
 target_link_libraries(b2 PRIVATE
     b2_lib

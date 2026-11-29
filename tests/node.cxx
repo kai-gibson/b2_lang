@@ -1,8 +1,7 @@
 #include "node.h"
 
 auto parse_functions(const std::string& program, Nodes& nodes) -> void {
-  auto tokens =
-      Lexer(FileContents{.name = "test.b", .data = program}).tokenise();
+  auto tokens = Lexer("test.b", program).tokenise();
   auto parser = Parser(tokens);
 
   auto root = parser.parse_top_level();
@@ -15,8 +14,7 @@ auto parse_functions(const std::string& program, Nodes& nodes) -> void {
 auto parse_statements(const std::string& body, Nodes& nodes) -> void {
   std::string program = "func main() " + body + " return 0 end";
 
-  auto tokens =
-      Lexer(FileContents{.name = "test.b", .data = program}).tokenise();
+  auto tokens = Lexer("test.b", program).tokenise();
   auto parser = Parser(tokens);
 
   auto node = parser.parse_top_level();
@@ -49,13 +47,13 @@ auto parse_simple_expression(const std::string& body, Node& node) -> void {
 }
 
 auto check_functions(const std::string& program, Nodes& nodes) -> void {
-  auto tokens =
-      Lexer(FileContents{.name = "test.b", .data = program}).tokenise();
+  auto tokens = Lexer("test.b", program).tokenise();
   auto parser = Parser(tokens);
 
   auto root = parser.parse_top_level();
 
-  auto type_checker = TypeCheckVisitor();
+  auto context = Context("test.b", program);
+  auto type_checker = TypeCheckVisitor(&context);
   type_checker.visit_statement_node(root.get());
 
   auto result = dynamic_cast<Program*>(root.get());
@@ -66,13 +64,13 @@ auto check_functions(const std::string& program, Nodes& nodes) -> void {
 auto check_statements(const std::string& body, Nodes& nodes) -> void {
   std::string program = "func main() " + body + " return 0 end";
 
-  auto tokens =
-      Lexer(FileContents{.name = "test.b", .data = program}).tokenise();
+  auto tokens = Lexer("test.b", program).tokenise();
   auto parser = Parser(tokens);
 
   auto node = parser.parse_top_level();
 
-  auto type_checker = TypeCheckVisitor();
+  auto context = Context("test.b", program);
+  auto type_checker = TypeCheckVisitor(&context);
   type_checker.visit_statement_node(node.get());
 
   auto prog = dynamic_cast<Program*>(node.get());

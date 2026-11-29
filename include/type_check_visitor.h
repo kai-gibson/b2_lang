@@ -2,19 +2,19 @@
 #define TYPE_CHECK_VISITOR_H
 
 #include "ast.h"
-#include "types.h"
+#include "context.h"
+#include "type_example.h"
 
 class VariableScopeStack {
  public:
   VariableScopeStack();
-  auto find(const std::string& key) -> std::unique_ptr<Type>*;
-  auto store(const std::string& key, std::unique_ptr<Type> value) -> void;
+  auto find(const std::string& key) -> Type*;
+  auto store(const std::string& key, Type* value) -> void;
   auto push() -> void;
   auto pop() -> void;
 
  private:
-  std::vector<std::unordered_map<std::string, std::unique_ptr<Type>>>
-      _scope_map;
+  std::vector<std::unordered_map<std::string, Type*>> _scope_map;
 };
 
 struct Pair {
@@ -102,8 +102,7 @@ const std::unordered_map<Pair, TypeKind> LITERAL_PROMOTION_MAP{
 
 class TypeCheckVisitor {
  public:
-  // TypeCheckVisitor() = default;
-  //  void finalise();
+  TypeCheckVisitor(Context* context) : context(context) {}
 
   void visit_statement_node(ASTNode* node);
   void visit_statement_program(Program* prog);
@@ -118,57 +117,45 @@ class TypeCheckVisitor {
   void visit_statement_break(BreakStatement* brk);
   void visit_statement_cycle(CycleStatement* cycle);
 
-  void check_expr(ASTNode* node, std::unique_ptr<Type>& expected);
-  void check_expr_int_literal(IntLiteralExpression* node,
-                              std::unique_ptr<Type>& expected);
-  void check_expr_type_expr(TypeExpression* node,
-                            std::unique_ptr<Type>& expected);
+  void check_expr(ASTNode* node, Type* expected);
+  void check_expr_int_literal(IntLiteralExpression* node, Type* expected);
+  void check_expr_type_expr(TypeExpression* node, Type* expected);
   void check_expr_pointer_type_expr(PointerTypeExpression* node,
-                                    std::unique_ptr<Type>& expected);
-  void check_expr_func_call(FunctionCallExpression* node,
-                            std::unique_ptr<Type>& expected);
-  void check_expr_var_expr(VariableExpression* node,
-                           std::unique_ptr<Type>& expected);
-  void check_expr_bin_expr(BinaryExpression* node,
-                           std::unique_ptr<Type>& expected);
-  void check_expr_float_literal(FloatLiteralExpression* node,
-                                std::unique_ptr<Type>& expected);
-  void check_unary_expr(UnaryExpression* node, std::unique_ptr<Type>& expected);
-  void check_address_of_expr(AddressOfExpression* node,
-                             std::unique_ptr<Type>& expected);
-  void check_deref_expr(DereferenceExpression* node,
-                        std::unique_ptr<Type>& expected);
+                                    Type* expected);
+  void check_expr_func_call(FunctionCallExpression* node, Type* expected);
+  void check_expr_var_expr(VariableExpression* node, Type* expected);
+  void check_expr_bin_expr(BinaryExpression* node, Type* expected);
+  void check_expr_float_literal(FloatLiteralExpression* node, Type* expected);
+  void check_unary_expr(UnaryExpression* node, Type* expected);
+  void check_address_of_expr(AddressOfExpression* node, Type* expected);
+  void check_deref_expr(DereferenceExpression* node, Type* expected);
 
-  auto infer_expr(ASTNode* node) -> std::unique_ptr<Type>;
-  auto infer_expr_int_literal(IntLiteralExpression* node)
-      -> std::unique_ptr<Type>;
-  auto infer_expr_type_expr(TypeExpression* node) -> std::unique_ptr<Type>;
-  auto infer_expr_pointer_type_expr(PointerTypeExpression* node)
-      -> std::unique_ptr<Type>;
-  auto infer_expr_func_call(FunctionCallExpression* node)
-      -> std::unique_ptr<Type>;
-  auto infer_expr_var_expr(VariableExpression* node) -> std::unique_ptr<Type>;
-  auto infer_expr_bin_expr(BinaryExpression* node) -> std::unique_ptr<Type>;
-  auto infer_expr_float_literal(FloatLiteralExpression* node)
-      -> std::unique_ptr<Type>;
-  auto infer_unary_expr(UnaryExpression* node) -> std::unique_ptr<Type>;
-  auto infer_address_of_expr(AddressOfExpression* node)
-      -> std::unique_ptr<Type>;
-  auto infer_deref_expr(DereferenceExpression* node) -> std::unique_ptr<Type>;
+  auto infer_expr(ASTNode* node) -> Type*;
+  auto infer_expr_int_literal(IntLiteralExpression* node) -> Type*;
+  auto infer_expr_type_expr(TypeExpression* node) -> Type*;
+  auto infer_expr_pointer_type_expr(PointerTypeExpression* node) -> Type*;
+  auto infer_expr_func_call(FunctionCallExpression* node) -> Type*;
+  auto infer_expr_var_expr(VariableExpression* node) -> Type*;
+  auto infer_expr_bin_expr(BinaryExpression* node) -> Type*;
+  auto infer_expr_float_literal(FloatLiteralExpression* node) -> Type*;
+  auto infer_unary_expr(UnaryExpression* node) -> Type*;
+  auto infer_address_of_expr(AddressOfExpression* node) -> Type*;
+  auto infer_deref_expr(DereferenceExpression* node) -> Type*;
 
   /// Always resolves to non-literal concrete type
   /// by defaulting literals and pushing them back down.
   /// This is basically the "YOU NEED TO RESOLVE NOW" wrapper.
-  auto infer_expr_top_level(ASTNode* node) -> std::unique_ptr<Type>;
+  auto infer_expr_top_level(ASTNode* node) -> Type*;
 
-  std::unique_ptr<Type> resolve_literal_pair(const BinaryExpression* bin,
-                                             std::unique_ptr<Type>& left,
-                                             std::unique_ptr<Type>& right);
+  auto resolve_literal_pair(const BinaryExpression* bin, Type* left,
+                            Type* right) -> Type*;
 
   VariableScopeStack variable_scope_stack;
-  std::unordered_map<std::string, std::unique_ptr<Type>> function_map;
+  std::unordered_map<std::string, Type*> function_map;
   FunctionDeclaration* current_function{};
   uint32_t loop_depth;
+
+  Context* context;
 };
 
 auto verify_place_expr(ASTNode* place_expr, std::string_view message) -> void;

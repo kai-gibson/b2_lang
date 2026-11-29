@@ -11,7 +11,7 @@ using magic_enum::enum_name;
 #include "ast.h"
 #include "compile_error.h"
 #include "node.h"
-#include "types.h"
+#include "type_example.h"
 
 TEST(TypeCheckTest, InfersInt32FromLiteralDecl) {
   CHECK_EXPR(root, "x = 12");
@@ -392,13 +392,13 @@ TEST(TypeCheckTest, ChecksPointerFromAddressUnary) {
   ASSERT_NE(ptr_decl->declaration_type, nullptr);
   ASSERT_EQ(ptr_decl->declaration_type->kind(), TypeKind::Pointer);
 
-  auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type.get());
+  auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type);
   ASSERT_EQ(ptr_decl_type->base->kind(), TypeKind::Int32);
 
   auto addr_of = cast<AddressOfExpression>(ptr_decl->value.get());
   ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Pointer);
 
-  auto addr_of_type = cast<PointerType>(addr_of->resolved_type.get());
+  auto addr_of_type = cast<PointerType>(addr_of->resolved_type);
   ASSERT_EQ(addr_of_type->base->kind(), TypeKind::Int32);
 }
 
@@ -417,13 +417,13 @@ TEST(TypeCheckTest, InfersPointerFromAddressUnary) {
   ASSERT_NE(ptr_decl->declaration_type, nullptr);
   ASSERT_EQ(ptr_decl->declaration_type->kind(), TypeKind::Pointer);
 
-  auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type.get());
+  auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type);
   ASSERT_EQ(ptr_decl_type->base->kind(), TypeKind::Int32);
 
   auto addr_of = cast<AddressOfExpression>(ptr_decl->value.get());
   ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Pointer);
 
-  auto addr_of_type = cast<PointerType>(addr_of->resolved_type.get());
+  auto addr_of_type = cast<PointerType>(addr_of->resolved_type);
   ASSERT_EQ(addr_of_type->base->kind(), TypeKind::Int32);
 }
 

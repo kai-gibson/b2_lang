@@ -42,8 +42,8 @@ auto CodegenVisitor::emit(ASTNode& expr) -> llvm::Value* {
   return result;
 }
 
-auto CodegenVisitor::get_llvm_type(SourceLocation source_location,
-                                   std::unique_ptr<Type>& type) -> llvm::Type* {
+auto CodegenVisitor::get_llvm_type(SourceLocation source_location, Type* type)
+    -> llvm::Type* {
   if (type == nullptr)
     throw CodegenError(source_location,
                        "Found a defaulted type ID... track this down",

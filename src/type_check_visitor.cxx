@@ -4,9 +4,9 @@
 
 #include "ast.h"
 #include "compile_error.h"
-#include "parser.h"
+#include "type_example.h"
 
-auto is_literal(const std::unique_ptr<Type>& type) -> bool {
+auto is_literal(const Type* type) -> bool {
   switch (type->kind()) {
     case TypeKind::IntLiteral:
     case TypeKind::FloatLiteral:
@@ -16,7 +16,7 @@ auto is_literal(const std::unique_ptr<Type>& type) -> bool {
   }
 }
 
-auto is_integer(const std::unique_ptr<Type>& type) -> bool {
+auto is_integer(const Type* type) -> bool {
   switch (type->kind()) {
     case TypeKind::Int8:
     case TypeKind::Int16:
@@ -32,8 +32,7 @@ auto is_integer(const std::unique_ptr<Type>& type) -> bool {
   }
 }
 
-auto int_is_in_range(mp::int128_t& value, std::unique_ptr<Type>& expected)
-    -> bool {
+auto int_is_in_range(mp::int128_t& value, Type* expected) -> bool {
   switch (expected->kind()) {
     case TypeKind::Int8:
       return value >= INT8_MIN && value <= INT8_MAX;
@@ -64,7 +63,7 @@ auto int_is_in_range(mp::int128_t& value, std::unique_ptr<Type>& expected)
   }
 }
 
-auto is_float(std::unique_ptr<Type>& type) -> bool {
+auto is_float(Type* type) -> bool {
   switch (type->kind()) {
     case TypeKind::Float32:
     case TypeKind::Float64:
@@ -74,7 +73,7 @@ auto is_float(std::unique_ptr<Type>& type) -> bool {
   }
 }
 
-auto float_is_in_range(double value, std::unique_ptr<Type>& expected) -> bool {
+auto float_is_in_range(double value, Type* expected) -> bool {
   switch (expected->kind()) {
     case TypeKind::Float32: {
       constexpr auto MAX_F32_VALUE = static_cast<double>(1LL << 24);
@@ -89,13 +88,13 @@ auto float_is_in_range(double value, std::unique_ptr<Type>& expected) -> bool {
   }
 }
 
-auto get_literal_default(std::unique_ptr<Type>& type, SourceLocation loc)
-    -> std::unique_ptr<Type> {
+auto get_literal_default(Type* type, SourceLocation loc, Context* context)
+    -> Type* {
   switch (type->kind()) {
     case TypeKind::IntLiteral:
-      return std::make_unique<Int32Type>();
+      return context->type_interner.get_int32();
     case TypeKind::FloatLiteral:
-      return std::make_unique<Float64Type>();
+      return context->type_interner.get_float64();
     default:
       throw TypeError(
           loc, "Can't give a default literal value for non-literal type \"{}\"",
@@ -116,11 +115,10 @@ auto verify_place_expr(ASTNode* node, std::string_view message) -> void {
 
 VariableScopeStack::VariableScopeStack() { _scope_map.emplace_back(); }
 
-auto VariableScopeStack::find(const std::string& key)
-    -> std::unique_ptr<Type>* {
+auto VariableScopeStack::find(const std::string& key) -> Type* {
   for (auto& scope : _scope_map) {
     auto it = scope.find(key);
-    if (it != scope.end()) return &it->second;
+    if (it != scope.end()) return it->second;
   }
 
   return nullptr;
@@ -128,18 +126,17 @@ auto VariableScopeStack::find(const std::string& key)
 
 auto VariableScopeStack::push() -> void { _scope_map.emplace_back(); }
 auto VariableScopeStack::pop() -> void { _scope_map.pop_back(); }
-auto VariableScopeStack::store(const std::string& key,
-                               std::unique_ptr<Type> value) -> void {
-  _scope_map.back()[key] = std::move(value);
+auto VariableScopeStack::store(const std::string& key, Type* value) -> void {
+  _scope_map.back()[key] = value;
 }
 
-auto TypeCheckVisitor::infer_expr_top_level(ASTNode* node)
-    -> std::unique_ptr<Type> {
+auto TypeCheckVisitor::infer_expr_top_level(ASTNode* node) -> Type* {
   auto resolved_type = infer_expr(node);
 
   // if it's a literal, we need to default it and push the type back down
   if (is_literal(resolved_type)) {
-    resolved_type = get_literal_default(resolved_type, node->source_location);
+    resolved_type = get_literal_default(resolved_type, node->source_location,
+                                        this->context);
     check_expr(node, resolved_type);
   }
 
@@ -165,11 +162,11 @@ void TypeCheckVisitor::visit_statement_var_decl(
     decl->declaration_type = infer_expr_top_level(decl->value.get());
   }
 
-  variable_scope_stack.store(decl->name, decl->declaration_type->clone());
+  variable_scope_stack.store(decl->name, decl->declaration_type);
 }
 
 void TypeCheckVisitor::visit_statement_if(IfStatement* ifstmt) {
-  std::unique_ptr<Type> expected = std::make_unique<BoolType>();
+  Type* expected = context->type_interner.get_bool();
 
   check_expr(ifstmt->condition.get(), expected);
 
@@ -209,7 +206,7 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
   visit_statement_node(fn->statements.get());
 
   // all functions return Int32 for now
-  function_map[fn->name] = std::make_unique<Int32Type>();
+  function_map[fn->name] = context->type_interner.get_int32();
 }
 
 void TypeCheckVisitor::visit_statement_show(ShowStatement* show) {
@@ -273,7 +270,7 @@ void TypeCheckVisitor::visit_statement_node(ASTNode* node) {
 }
 
 void TypeCheckVisitor::check_expr_int_literal(IntLiteralExpression* node,
-                                              std::unique_ptr<Type>& expected) {
+                                              Type* expected) {
   if (is_integer(expected) || is_float(expected)) {
     if (!int_is_in_range(node->value, expected)) {
       throw TypeError(
@@ -282,7 +279,7 @@ void TypeCheckVisitor::check_expr_int_literal(IntLiteralExpression* node,
           node->value.str(), expected->kind());
     }
 
-    node->resolved_type = expected->clone();
+    node->resolved_type = expected;
   } else {
     throw TypeError(node->source_location,
                     "Cannot implicitly convert Integer literal ({}) to type {}",
@@ -291,21 +288,21 @@ void TypeCheckVisitor::check_expr_int_literal(IntLiteralExpression* node,
 }
 
 void TypeCheckVisitor::check_expr_type_expr(TypeExpression* node,
-                                            std::unique_ptr<Type>& expected) {
+                                            Type* expected) {
   throw TypeError(node->source_location,
                   "Attempt to check Type expression {} against type {}",
                   node->name, expected->kind());
 }
 
-void TypeCheckVisitor::check_expr_pointer_type_expr(
-    PointerTypeExpression* node, std::unique_ptr<Type>& expected) {
+void TypeCheckVisitor::check_expr_pointer_type_expr(PointerTypeExpression* node,
+                                                    Type* expected) {
   throw TypeError(node->source_location,
                   "Attempt to check PointerType expression against type {}",
                   expected->kind());
 }
 
 void TypeCheckVisitor::check_expr_func_call(FunctionCallExpression* node,
-                                            std::unique_ptr<Type>& expected) {
+                                            Type* expected) {
   auto it = function_map.find(node->name);
   if (it == function_map.end()) {
     throw TypeError(node->source_location, "Call to undefined function \"{}\"",
@@ -320,24 +317,24 @@ void TypeCheckVisitor::check_expr_func_call(FunctionCallExpression* node,
 }
 
 void TypeCheckVisitor::check_expr_var_expr(VariableExpression* node,
-                                           std::unique_ptr<Type>& expected) {
+                                           Type* expected) {
   auto found = variable_scope_stack.find(node->name);
   if (found == nullptr) {
     throw TypeError(node->source_location, "Usage of undefined variable \"{}\"",
                     node->name);
   }
 
-  if ((*found)->kind() != expected->kind()) {
+  if (found->kind() != expected->kind()) {
     throw TypeError(node->source_location,
                     "Expected type {}, got {} from usage of variable \"{}\"",
-                    expected->kind(), (*found)->kind(), node->name);
+                    expected->kind(), found->kind(), node->name);
   }
 
-  node->resolved_type = expected->clone();
+  node->resolved_type = expected;
 }
 
 void TypeCheckVisitor::check_expr_bin_expr(BinaryExpression* node,
-                                           std::unique_ptr<Type>& expected) {
+                                           Type* expected) {
   // bool operators have a different operand type to resolved type
   auto rule = binary_op_rule(node->op);
 
@@ -346,8 +343,8 @@ void TypeCheckVisitor::check_expr_bin_expr(BinaryExpression* node,
     // type
     infer_expr_bin_expr(node);
   } else {
-    node->resolved_type = expected->clone();
-    node->operand_type = expected->clone();
+    node->resolved_type = expected;
+    node->operand_type = expected;
 
     if (!(rule.type_flags & expected->flags()).any()) {
       throw TypeError(node->source_location, "Operator {} invalid for type {}",
@@ -359,8 +356,8 @@ void TypeCheckVisitor::check_expr_bin_expr(BinaryExpression* node,
   }
 }
 
-void TypeCheckVisitor::check_expr_float_literal(
-    FloatLiteralExpression* node, std::unique_ptr<Type>& expected) {
+void TypeCheckVisitor::check_expr_float_literal(FloatLiteralExpression* node,
+                                                Type* expected) {
   if (!is_float(expected)) {
     throw TypeError(node->source_location,
                     "Float literal ({}) cannot be converted to type {}",
@@ -374,11 +371,10 @@ void TypeCheckVisitor::check_expr_float_literal(
         node->value, expected->kind());
   }
 
-  node->resolved_type = expected->clone();
+  node->resolved_type = expected;
 }
 
-void TypeCheckVisitor::check_unary_expr(UnaryExpression* node,
-                                        std::unique_ptr<Type>& expected) {
+void TypeCheckVisitor::check_unary_expr(UnaryExpression* node, Type* expected) {
   auto rule = unary_op_rule(node->op);
 
   if (!(rule.type_flags & expected->flags()).any()) {
@@ -387,13 +383,13 @@ void TypeCheckVisitor::check_unary_expr(UnaryExpression* node,
                     node->resolved_type->kind());
   }
 
-  node->resolved_type = expected->clone();
+  node->resolved_type = expected;
 
   check_expr(node->operand.get(), expected);
 }
 
 void TypeCheckVisitor::check_address_of_expr(AddressOfExpression* node,
-                                             std::unique_ptr<Type>& expected) {
+                                             Type* expected) {
   if (expected->kind() != TypeKind::Pointer) {
     throw TypeError(
         node->source_location,
@@ -401,7 +397,7 @@ void TypeCheckVisitor::check_address_of_expr(AddressOfExpression* node,
         expected->kind());
   }
 
-  auto type_ptr = cast<PointerType>(expected.get());
+  auto type_ptr = cast<PointerType>(expected);
 
   verify_place_expr(node->place_expr.get(),
                     "Cannot use address of operator '&' on");
@@ -409,17 +405,17 @@ void TypeCheckVisitor::check_address_of_expr(AddressOfExpression* node,
   auto type_place_expr = infer_expr(node->place_expr.get());
 
   // will need to be a deep comparison for pointers-to-pointers
-  if (type_place_expr->kind() != type_ptr->base->kind()) {
+  if (type_place_expr != type_ptr->base) {
     throw TypeError(node->source_location,
                     "Expected place expression to have type {}. Got {}",
                     type_ptr->base->kind(), type_place_expr->kind());
   }
 
-  node->resolved_type = expected->clone();
+  node->resolved_type = expected;
 }
 
 void TypeCheckVisitor::check_deref_expr(DereferenceExpression* node,
-                                        std::unique_ptr<Type>& expected) {
+                                        Type* expected) {
   auto ptr = infer_expr(node->pointer.get());
   if (ptr->kind() != TypeKind::Pointer) {
     throw TypeError(node->source_location,
@@ -428,20 +424,19 @@ void TypeCheckVisitor::check_deref_expr(DereferenceExpression* node,
                     ptr->kind());
   }
 
-  auto ptr_type = cast<PointerType>(ptr.get());
+  auto ptr_type = cast<PointerType>(ptr);
 
-  auto inner_type = ptr_type->base->clone();
-  if (inner_type->kind() != expected->kind()) {
+  auto inner_type = ptr_type->base;
+  if (inner_type != expected) {
     throw TypeError(node->source_location,
                     "Expected type {}, got {} from dereference expression",
                     expected->kind(), inner_type->kind());
   }
 
-  node->resolved_type = expected->clone();
+  node->resolved_type = expected;
 }
 
-void TypeCheckVisitor::check_expr(ASTNode* node,
-                                  std::unique_ptr<Type>& expected) {
+void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
       check_expr_int_literal(cast<IntLiteralExpression>(node), expected);
@@ -501,49 +496,49 @@ void TypeCheckVisitor::check_expr(ASTNode* node,
 }
 
 auto TypeCheckVisitor::infer_expr_int_literal(IntLiteralExpression* node)
-    -> std::unique_ptr<Type> {
-  node->resolved_type = std::make_unique<IntLiteralType>();
-  return node->resolved_type->clone();
+    -> Type* {
+  node->resolved_type = context->type_interner.get_int_literal();
+  return node->resolved_type;
 }
 
-auto TypeCheckVisitor::infer_expr_type_expr(TypeExpression* node)
-    -> std::unique_ptr<Type> {
-  if (!is_builtin_type(node->name)) {
-    throw TypeError(node->source_location, "Type {} is invalid", node->name);
+auto TypeCheckVisitor::infer_expr_type_expr(TypeExpression* node) -> Type* {
+  auto result = context->type_interner.from_str(node->name);
+  if (result == nullptr) {
+    throw TypeError(node->source_location, "Type {} is not built in",
+                    node->name);
   }
 
-  return str_to_type(node->name);
+  return result;
 }
 
 auto TypeCheckVisitor::infer_expr_pointer_type_expr(PointerTypeExpression* node)
-    -> std::unique_ptr<Type> {
-  auto pointer_type = std::make_unique<PointerType>();
-  pointer_type->base = infer_expr(node->base_type.get());
+    -> Type* {
+  auto base = infer_expr(node->base_type.get());
+  auto pointer_type = context->type_interner.get_pointer(base);
 
   return pointer_type;
 }
 
 auto TypeCheckVisitor::infer_expr_func_call(FunctionCallExpression* node)
-    -> std::unique_ptr<Type> {
+    -> Type* {
   auto it = function_map.find(node->name);
   if (it == function_map.end()) {
     throw TypeError(node->source_location, "Call to undefined function \"{}\"",
                     node->name);
   }
 
-  return it->second->clone();
+  return it->second;
 }
 
-auto TypeCheckVisitor::infer_expr_var_expr(VariableExpression* node)
-    -> std::unique_ptr<Type> {
+auto TypeCheckVisitor::infer_expr_var_expr(VariableExpression* node) -> Type* {
   auto found = variable_scope_stack.find(node->name);
   if (found == nullptr) {
     throw TypeError(node->source_location, "Usage of undefined variable \"{}\"",
                     node->name);
   }
 
-  node->resolved_type = (*found)->clone();
-  return node->resolved_type->clone();
+  node->resolved_type = found;
+  return found;
 }
 
 /*
@@ -551,9 +546,7 @@ If a literal is involved, resolve to either concrete type or the best matching
 literal
  */
 auto TypeCheckVisitor::resolve_literal_pair(const BinaryExpression* bin,
-                                            std::unique_ptr<Type>& left,
-                                            std::unique_ptr<Type>& right)
-    -> std::unique_ptr<Type> {
+                                            Type* left, Type* right) -> Type* {
   auto it = LITERAL_PROMOTION_MAP.find(
       Pair{.left = left->kind(), .right = right->kind()});
   if (it == LITERAL_PROMOTION_MAP.end()) {
@@ -563,7 +556,11 @@ auto TypeCheckVisitor::resolve_literal_pair(const BinaryExpression* bin,
         left->kind(), right->kind(), bin->op);
   }
 
-  auto found = type_factory(it->second);
+  auto found = context->type_interner.from_kind(it->second);
+  if (found == nullptr) {
+    throw TypeError(bin->source_location, "Type {} is not a primitive",
+                    it->second);
+  }
 
   // push concrete type down if one is found
   if (!is_literal(found)) {
@@ -574,17 +571,17 @@ auto TypeCheckVisitor::resolve_literal_pair(const BinaryExpression* bin,
     }
   }
 
-  left = found->clone();
-  right = found->clone();
+  left = found;
+  right = found;
   return found;
 }
 
-auto TypeCheckVisitor::infer_expr_bin_expr(BinaryExpression* node)
-    -> std::unique_ptr<Type> {
+auto TypeCheckVisitor::infer_expr_bin_expr(BinaryExpression* node) -> Type* {
   auto left = infer_expr(node->lhs.get());
   auto right = infer_expr(node->rhs.get());
 
-  std::unique_ptr<Type> operand_type, resolved_type;
+  Type* operand_type{};
+  Type* resolved_type{};
 
   if (is_literal(left) || is_literal(right)) {
     operand_type = resolve_literal_pair(node, left, right);
@@ -603,36 +600,36 @@ auto TypeCheckVisitor::infer_expr_bin_expr(BinaryExpression* node)
   }
 
   if (rule.return_type == BinaryReturnType::Bool) {
-    resolved_type = std::make_unique<BoolType>();
+    resolved_type = context->type_interner.get_bool();
 
     // bool must resolve now - no further context above
     if (is_literal(left) && is_literal(right)) {
-      operand_type = get_literal_default(left, node->source_location);
+      operand_type =
+          get_literal_default(left, node->source_location, this->context);
 
       check_expr(node->lhs.get(), operand_type);
       check_expr(node->rhs.get(), operand_type);
     } else {
-      operand_type = left->clone();
+      operand_type = left;
     }
   } else {
     if (operand_type == nullptr) {
-      operand_type = left->clone();
+      operand_type = left;
     }
-    resolved_type = operand_type->clone();
+    resolved_type = operand_type;
   }
 
-  node->operand_type = std::move(operand_type);
-  node->resolved_type = resolved_type->clone();
+  node->operand_type = operand_type;
+  node->resolved_type = resolved_type;
   return resolved_type;
 }
 
 auto TypeCheckVisitor::infer_expr_float_literal(FloatLiteralExpression* node)
-    -> std::unique_ptr<Type> {
-  return std::make_unique<FloatLiteralType>();
+    -> Type* {
+  return context->type_interner.get_float_literal();
 }
 
-auto TypeCheckVisitor::infer_unary_expr(UnaryExpression* node)
-    -> std::unique_ptr<Type> {
+auto TypeCheckVisitor::infer_unary_expr(UnaryExpression* node) -> Type* {
   node->resolved_type = infer_expr(node->operand.get());
 
   auto rule = unary_op_rule(node->op);
@@ -642,23 +639,22 @@ auto TypeCheckVisitor::infer_unary_expr(UnaryExpression* node)
                     node->resolved_type->kind());
   }
 
-  return node->resolved_type->clone();
+  return node->resolved_type;
 }
 
 auto TypeCheckVisitor::infer_address_of_expr(AddressOfExpression* node)
-    -> std::unique_ptr<Type> {
+    -> Type* {
   verify_place_expr(node->place_expr.get(),
                     "Cannot use address of operator '&' on");
 
-  auto type = std::make_unique<PointerType>();
-  type->base = infer_expr(node->place_expr.get());
-  node->resolved_type = type->clone();
+  auto base = infer_expr(node->place_expr.get());
+  auto type = context->type_interner.get_pointer(base);
+  node->resolved_type = type;
 
   return type;
 }
 
-auto TypeCheckVisitor::infer_deref_expr(DereferenceExpression* node)
-    -> std::unique_ptr<Type> {
+auto TypeCheckVisitor::infer_deref_expr(DereferenceExpression* node) -> Type* {
   auto ptr = infer_expr(node->pointer.get());
   if (ptr->kind() != TypeKind::Pointer) {
     throw TypeError(node->source_location,
@@ -667,14 +663,14 @@ auto TypeCheckVisitor::infer_deref_expr(DereferenceExpression* node)
                     ptr->kind());
   }
 
-  auto ptr_type = cast<PointerType>(ptr.get());
+  auto ptr_type = cast<PointerType>(ptr);
 
-  node->resolved_type = ptr_type->base->clone();
+  node->resolved_type = ptr_type->base;
 
-  return ptr_type->base->clone();
+  return ptr_type->base;
 }
 
-auto TypeCheckVisitor::infer_expr(ASTNode* node) -> std::unique_ptr<Type> {
+auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
       return infer_expr_int_literal(cast<IntLiteralExpression>(node));
@@ -698,25 +694,15 @@ auto TypeCheckVisitor::infer_expr(ASTNode* node) -> std::unique_ptr<Type> {
       return infer_deref_expr(cast<DereferenceExpression>(node));
 
     case NodeKind::CycleStatement:
-      [[fallthrough]];
     case NodeKind::BreakStatement:
-      [[fallthrough]];
     case NodeKind::LoopStatement:
-      [[fallthrough]];
     case NodeKind::IfStatement:
-      [[fallthrough]];
     case NodeKind::BlockStatement:
-      [[fallthrough]];
     case NodeKind::ReturnStatement:
-      [[fallthrough]];
     case NodeKind::ShowStatement:
-      [[fallthrough]];
     case NodeKind::VariableDeclarationStatement:
-      [[fallthrough]];
     case NodeKind::VariableAssignmentStatement:
-      [[fallthrough]];
     case NodeKind::Program:
-      [[fallthrough]];
     case NodeKind::FunctionDeclaration:
       throw TypeError(node->source_location,
                       "Shouldn't ever call check on a statement...");

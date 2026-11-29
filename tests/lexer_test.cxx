@@ -25,7 +25,7 @@ TEST(IsIdentifierCharTest, WorksForAllIdentifiersTest) {
 // helper for lexer public api
 auto lex_string(const std::string& data, const std::string& filename = "test.b")
     -> Tokens {
-  auto lexer = Lexer(FileContents{.name = filename, .data = data});
+  auto lexer = Lexer(filename, data);
   return lexer.tokenise();
 }
 

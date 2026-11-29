@@ -5,6 +5,7 @@
 #include <string>
 
 #include "ast.h"
+#include "type_example.h"
 #include "visitor.h"
 
 /*
@@ -57,7 +58,7 @@ struct PrettyPrinter {
 struct PrintVisitor : public Visitor {
   PrettyPrinter printer;
 
-  void print_type(const std::unique_ptr<Type>& resolved_type,
+  void print_type(Type* resolved_type,
                   const std::string& name = "ResolvedType") {
     if (resolved_type) {
       auto print_node = printer.add_node(name);
@@ -65,7 +66,7 @@ struct PrintVisitor : public Visitor {
 
       if (resolved_type->kind() == TypeKind::Pointer) {
         auto ptr_node = printer.add_node("BaseType");
-        printer.add_value(cast<PointerType>(resolved_type.get())->base->kind());
+        printer.add_value(cast<PointerType>(resolved_type)->base->kind());
       }
     }
   }

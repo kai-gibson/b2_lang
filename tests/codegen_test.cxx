@@ -10,11 +10,11 @@
 #include "type_check_visitor.h"
 
 auto codegen(const std::string& program) -> CodegenVisitor {
-  auto tokens =
-      Lexer(FileContents{.name = "test.b", .data = program}).tokenise();
+  auto tokens = Lexer("test.b", program).tokenise();
   auto root = Parser(tokens).parse_top_level();
 
-  auto type_checker = TypeCheckVisitor();
+  auto context = Context("test.b", program);
+  auto type_checker = TypeCheckVisitor(&context);
   type_checker.visit_statement_node(root.get());
 
   CodegenVisitor codegen;

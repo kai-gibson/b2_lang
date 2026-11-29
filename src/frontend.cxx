@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "codegen/code_generation_visitor.h"
+#include "context.h"
 #include "file_io.h"
 #include "lexer.h"
 #include "parser.h"
@@ -14,28 +15,31 @@ void compile(const std::string& filename, bool output_llvm, bool output_tokens,
   auto file_data = read_entire_file(filename);
   if (!file_data.has_value()) {
     std::cerr << "Error reading file: " << file_data.error().what() << '\n';
+    return;
   }
 
-  Lexer lexer(FileContents{.name = filename, .data = *file_data});
-  auto tokens = lexer.tokenise();
-  if (output_tokens) std::cout << tokens;
+  auto context = Context(filename, *file_data);
 
-  Parser parser(tokens);
+  Lexer lexer(filename, *file_data);
+  context.tokens = lexer.tokenise();
 
-  auto top = parser.parse_top_level();
+  if (output_tokens) std::cout << context.tokens;
 
-  TypeCheckVisitor type_checker;
+  auto parser = Parser(context.tokens);
+  context.root = parser.parse_top_level();
 
-  type_checker.visit_statement_node(top.get());
+  TypeCheckVisitor type_checker(&context);
+
+  type_checker.visit_statement_node(context.root.get());
 
   if (output_ast) {
     PrintVisitor v;
-    top->accept(v);
+    context.root->accept(v);
     std::cout << v.printer.to_string() << '\n';
   }
 
   CodegenVisitor codegen;
-  top->accept(codegen);
+  context.root->accept(codegen);
 
   if (output_llvm) codegen.output_llvm(filename);
 
