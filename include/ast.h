@@ -191,6 +191,7 @@ struct FunctionCallExpression : public ASTNode {
       : ASTNode(source_location, KIND), name(std::move(name)) {}
 
   std::string name;
+  std::vector<std::unique_ptr<ASTNode>> arguments;
   void accept(Visitor& v) override;
 };
 

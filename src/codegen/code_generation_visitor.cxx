@@ -76,6 +76,16 @@ auto CodegenVisitor::get_llvm_type(SourceLocation source_location, Type* type)
       return llvm::PointerType::getUnqual(*llvm_context);
     case TypeKind::Unit:
       return llvm::Type::getVoidTy(*llvm_context);
+    case TypeKind::Function: {
+      auto func = cast<FunctionType>(type);
+      std::vector<llvm::Type*> params;
+      for (const auto p : func->parameters) {
+        params.push_back(get_llvm_type(source_location, p));
+      }
+
+      return llvm::FunctionType::get(
+          get_llvm_type(source_location, func->return_type), params, false);
+    }
 
     case TypeKind::String:
       throw CodegenError(source_location,
@@ -268,7 +278,6 @@ void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
     params.push_back(get_llvm_type(param->source_location, param->type));
   }
 
-  std::clog << "Emitting assigning func\n";
   auto func_type = llvm::FunctionType::get(
       get_llvm_type(func_declaration.source_location,
                     func_declaration.resolved_return_type),
@@ -282,9 +291,19 @@ void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
   auto* entry = llvm::BasicBlock::Create(*llvm_context, "entry", func);
   llvm_builder->SetInsertPoint(entry);
 
-  // emit alloca's and stores for params
-  for (auto& p : func_declaration.parameters) {
-    auto _ = emit(*p);
+  // produce llvm::Value's for each argument and store them in the named_values
+  for (size_t index = 0; index < func->arg_size(); index++) {
+    auto param = cast<FunctionParameterStatement>(
+        func_declaration.parameters.at(index).get());
+
+    auto arg = func->getArg(index);
+    arg->setName(param->name);
+
+    auto alloca = llvm_builder->CreateAlloca(arg->getType(), nullptr,
+                                             param->name + ".addr");
+    llvm_builder->CreateStore(arg, alloca);
+
+    this->named_values[param->name] = alloca;
   }
 
   result = emit(*func_declaration.statements);

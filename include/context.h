@@ -20,7 +20,7 @@ struct Context {
 
   template <class T>
   auto allocate_span(size_t size) -> std::span<T> {
-    std::pmr::polymorphic_allocator<T> alloc(arena);
+    std::pmr::polymorphic_allocator<T> alloc{&arena};
 
     T* ptr = alloc.allocate(size);
 

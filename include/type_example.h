@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <magic_enum/magic_enum_containers.hpp>
 #include <memory_resource>
+#include <span>
 #include <unordered_set>
 
 #include "operation.h"
@@ -28,6 +29,7 @@ enum class TypeKind : uint8_t {
   Bool,
   Pointer,
   Unit,
+  Function,
 };
 
 enum class TypeFlag : uint8_t {
@@ -186,6 +188,40 @@ struct UnitType : public Type {
   UnitType() : Type(KIND) {}
 };
 
+struct FunctionType : public Type {
+  static constexpr TypeKind KIND = TypeKind::Function;
+  FunctionType(Type* return_type, std::span<Type*> params)
+      : Type(KIND), return_type(return_type), parameters(params) {}
+
+  Type* return_type;
+  std::span<Type*> parameters;
+
+ protected:
+  [[nodiscard]] auto hash_fields() const -> size_t override {
+    auto seed = std::hash<const Type*>{}(return_type);
+    for (const auto& param : parameters) {
+      hash_combine(seed, std::hash<const Type*>{}(param));
+    }
+
+    return seed;
+  }
+
+  [[nodiscard]] auto equals_fields(const Type& other) const -> bool override {
+    auto other_func = static_cast<const FunctionType&>(other);
+    if (return_type != other_func.return_type) {
+      return false;
+    }
+
+    if (this->parameters.size() != other_func.parameters.size()) return false;
+
+    for (size_t index = 0; index < this->parameters.size(); index++) {
+      if (this->parameters[index] != other_func.parameters[index]) return false;
+    }
+
+    return true;
+  }
+};
+
 enum class BinaryReturnType : uint8_t { Same, Bool };
 enum class UnaryReturnType : uint8_t { Same };
 
@@ -260,6 +296,8 @@ class TypeInterner {
   auto get_float32() -> Type*;
   auto get_float64() -> Type*;
   auto get_unit() -> Type*;
+  auto get_function(Type* return_type, std::span<Type*> params)
+      -> FunctionType*;
 };
 
 #endif  // TYPE_EXAMPLE_H

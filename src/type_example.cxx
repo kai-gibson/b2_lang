@@ -81,6 +81,11 @@ auto TypeInterner::get_float32() -> Type* { return get<Float32Type>(); }
 auto TypeInterner::get_float64() -> Type* { return get<Float64Type>(); }
 auto TypeInterner::get_unit() -> Type* { return get<UnitType>(); }
 
+auto TypeInterner::get_function(Type* return_type, std::span<Type*> params)
+    -> FunctionType* {
+  return get<FunctionType>(return_type, params);
+}
+
 auto binary_op_rule(BinaryOperation op) -> BinaryOpRule {
   switch (op) {
     case BinaryOperation::Add:
@@ -148,6 +153,7 @@ auto Type::flags() const -> bitset<TypeFlag> {
 
     case TypeKind::String:
     case TypeKind::Unit:
+    case TypeKind::Function:
       return bitset<TypeFlag>{};
   }
 }

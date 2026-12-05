@@ -266,6 +266,22 @@ TEST(ParserTest, ThrowsOnUnknownStatement) {
   }
 }
 
+TEST(ParserTest, ThrowsOnMissingCommaFuncParams) {
+  try {
+    PARSE_FNS(fns, R"(
+      func sum(a: Int32 b: Int32) -> Int32
+        return a + b
+      end
+
+      func main() -> Int32
+        return 0
+      end
+    )");
+  } catch (ParseError& err) {
+    EXPECT_THAT(err.what(), HasSubstr("Expected: Comma, got: Identifier"));
+  }
+}
+
 TEST(ParserTest, ParsesElseIfStatement) {
   auto program = R"(
     x = 5
@@ -483,4 +499,31 @@ TEST(ParserTest, ParsesFuncReturn) {
 
   auto return_type = cast<TypeExpression>(sum_func->return_type.get());
   ASSERT_EQ(return_type->name, "Int32");
+}
+
+TEST(ParserTest, ParsesFuncCallWithArgs) {
+  PARSE_FNS(fns, R"(
+    func sum(a: Int32, b: Int32) -> Int32
+      return a + b
+    end
+
+    func main() -> Int32
+      return sum(1, 2)
+    end
+  )");
+
+  ASSERT_EQ(fns.size(), 2);
+  auto main = cast<FunctionDeclaration>(fns.at(1).get());
+  auto statements = cast<BlockStatement>(main->statements.get());
+
+  ASSERT_EQ(statements->statements.size(), 1);
+  auto ret = cast<ReturnStatement>(statements->statements.at(0).get());
+  auto call = cast<FunctionCallExpression>(ret->expr.get());
+
+  ASSERT_EQ(call->arguments.size(), 2);
+
+  auto a = cast<IntLiteralExpression>(call->arguments.at(0).get());
+  auto b = cast<IntLiteralExpression>(call->arguments.at(1).get());
+  ASSERT_EQ(a->value, 1);
+  ASSERT_EQ(b->value, 2);
 }

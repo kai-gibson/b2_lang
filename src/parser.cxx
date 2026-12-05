@@ -108,11 +108,17 @@ auto Parser::parse_identifier_expression() -> std::unique_ptr<ASTNode> {
 
   // Function call expression
   if (peek().type == TokenType::LParen) {
-    // No args implemented yet
     advance();
+    auto call =
+        std::make_unique<FunctionCallExpression>(name, peek().source_location);
+
+    while (peek().type != TokenType::RParen) {
+      call->arguments.push_back(parse_expression(0));
+      if (peek().type != TokenType::RParen) consume(TokenType::Comma);
+    }
+
     consume(TokenType::RParen);
-    return std::make_unique<FunctionCallExpression>(name,
-                                                    peek().source_location);
+    return call;
   }
 
   return std::make_unique<VariableExpression>(name, peek().source_location);
@@ -309,7 +315,7 @@ auto Parser::parse_param() -> std::unique_ptr<ASTNode> {
   consume(TokenType::Colon);
   auto type = parse_type_expression();
 
-  if (peek().type == TokenType::Comma) consume(TokenType::Comma);
+  if (peek().type != TokenType::RParen) consume(TokenType::Comma);
 
   return std::make_unique<FunctionParameterStatement>(name, std::move(type),
                                                       source_location);

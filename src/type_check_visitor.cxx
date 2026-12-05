@@ -208,6 +208,7 @@ void TypeCheckVisitor::visit_statement_program(Program* prog) {
 
 void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
   this->current_function = fn;
+  // annotate the params
   for (auto& param : fn->parameters) {
     visit_statement_node(param.get());
   }
@@ -218,6 +219,18 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
     // default to unit with no annotation
     fn->resolved_return_type = context->type_interner.get_unit();
   }
+
+  // build function type
+  auto param_span = context->allocate_span<Type*>(fn->parameters.size());
+
+  for (size_t index = 0; index < fn->parameters.size(); index++) {
+    auto param =
+        cast<FunctionParameterStatement>(fn->parameters.at(index).get());
+    param_span[index] = param->type;
+  }
+
+  auto func_type =
+      context->type_interner.get_function(fn->resolved_return_type, param_span);
 
   variable_scope_stack.push();
 
@@ -232,7 +245,7 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
 
   variable_scope_stack.pop();
 
-  function_map[fn->name] = fn->resolved_return_type;
+  function_map[fn->name] = func_type;
 }
 
 void TypeCheckVisitor::visit_statement_show(ShowStatement* show) {
@@ -340,6 +353,20 @@ void TypeCheckVisitor::check_expr_pointer_type_expr(PointerTypeExpression* node,
                   expected->kind());
 }
 
+void TypeCheckVisitor::check_func_args(FunctionCallExpression* call,
+                                       FunctionType* target_func) {
+  if (call->arguments.size() != target_func->parameters.size()) {
+    throw TypeError(
+        call->source_location,
+        "Wrong number of parameters for function {}. Expected {}, got {}",
+        call->name, target_func->parameters.size(), call->arguments.size());
+  }
+
+  for (size_t index = 1; index < target_func->parameters.size(); index++) {
+    check_expr(call->arguments.at(index).get(), target_func->parameters[index]);
+  }
+}
+
 void TypeCheckVisitor::check_expr_func_call(FunctionCallExpression* node,
                                             Type* expected) {
   auto it = function_map.find(node->name);
@@ -348,11 +375,15 @@ void TypeCheckVisitor::check_expr_func_call(FunctionCallExpression* node,
                     node->name);
   }
 
-  if (it->second->kind() != expected->kind()) {
+  auto target_func = cast<FunctionType>(it->second);
+
+  if (target_func->return_type != expected) {
     throw TypeError(node->source_location,
                     "Expected {}, Got {} from call to function \"{}\"",
                     expected->kind(), it->second->kind(), node->name);
   }
+
+  check_func_args(node, target_func);
 }
 
 void TypeCheckVisitor::check_expr_var_expr(VariableExpression* node,
@@ -557,7 +588,10 @@ auto TypeCheckVisitor::infer_expr_func_call(FunctionCallExpression* node)
                     node->name);
   }
 
-  return it->second;
+  auto target_func = cast<FunctionType>(it->second);
+  check_func_args(node, target_func);
+
+  return target_func->return_type;
 }
 
 auto TypeCheckVisitor::infer_expr_var_expr(VariableExpression* node) -> Type* {

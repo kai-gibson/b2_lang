@@ -146,6 +146,8 @@ class TypeCheckVisitor {
   auto block_statement(std::vector<std::unique_ptr<ASTNode>>& statements)
       -> void;
 
+  void check_func_args(FunctionCallExpression* call, FunctionType* target_func);
+
   /// Always resolves to non-literal concrete type
   /// by defaulting literals and pushing them back down.
   /// This is basically the "YOU NEED TO RESOLVE NOW" wrapper.

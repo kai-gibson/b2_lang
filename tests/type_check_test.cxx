@@ -658,3 +658,25 @@ TEST(TypeCheckTest, ThrowsOnReturnInUnitFunc) {
         HasSubstr("Can't return inside a function with no return type"));
   }
 }
+
+TEST(TypeCheckTest, ThrowsOnWrongParamType) {
+  using ::testing::HasSubstr;
+  using ::testing::Not;
+
+  try {
+    CHECK_FNS(fns, R"(
+      func sum(a: Int32, b: Int32) -> Int32
+        return 22
+      end
+
+      func main() -> Int32
+        return sum(1, 3.3)
+      end
+    )");
+    ASSERT_TRUE(false);
+  } catch (TypeError& e) {
+    ASSERT_THAT(
+        e.what(),
+        HasSubstr("Float literal (3.3) cannot be converted to type Int32"));
+  }
+}
