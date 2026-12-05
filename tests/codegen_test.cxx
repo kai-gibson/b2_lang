@@ -301,3 +301,21 @@ TEST(CodegenTest, GeneratesCallWithArgs) {
   RUN(output, program);
   ASSERT_EQ(output, 3);
 }
+
+TEST(CodegenTest, MutatesPointerFromArgs) {
+  auto program = R"(
+    func square(input: *Int32) -> Int32
+      set input.* = input.* * input.*
+      return input.*
+    end
+    
+    func main() -> Int32
+      x = 8
+      _ = square(&x)
+      return x
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 64);
+}
