@@ -38,7 +38,7 @@ void compile(const std::string& filename, bool output_llvm, bool output_tokens,
     std::cout << v.printer.to_string() << '\n';
   }
 
-  CodegenVisitor codegen;
+  CodegenVisitor codegen(&context);
   context.root->accept(codegen);
 
   if (output_llvm) codegen.output_llvm(filename);

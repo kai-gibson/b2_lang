@@ -157,3 +157,13 @@ auto Type::flags() const -> bitset<TypeFlag> {
       return bitset<TypeFlag>{};
   }
 }
+
+auto is_float(Type* type) -> bool {
+  switch (type->kind()) {
+    case TypeKind::Float32:
+    case TypeKind::Float64:
+      return true;
+    default:
+      return false;
+  }
+}

@@ -24,7 +24,7 @@ auto LoopBlockStack::back() -> std::optional<LoopBlocks> {
   }
 }
 
-CodegenVisitor::CodegenVisitor() {
+CodegenVisitor::CodegenVisitor(Context* context) : context(context) {
   llvm_context = std::make_unique<llvm::LLVMContext>();
   llvm_module = std::make_unique<llvm::Module>("my_module", *llvm_context);
   llvm_builder = std::make_unique<llvm::IRBuilder<>>(*llvm_context);
@@ -183,6 +183,12 @@ void CodegenVisitor::visit(FloatLiteralExpression& expr) {
 }
 
 void CodegenVisitor::visit(IntLiteralExpression& expr) {
+  if (is_float(expr.resolved_type)) {
+    result = llvm::ConstantFP::get(
+        *llvm_context, llvm::APFloat(expr.value.convert_to<double>()));
+    return;
+  }
+
   int32_t num_bits{};
   switch (expr.resolved_type->kind()) {
     case TypeKind::Int8:
@@ -253,7 +259,45 @@ void CodegenVisitor::visit(Program& expr) {
 }
 
 void CodegenVisitor::visit(ShowStatement& stmt) {
-  auto* fmt = llvm_builder->CreateGlobalStringPtr("%d\n", "fmt");
+  llvm::Constant* fmt;
+  switch (stmt.expr_type->kind()) {
+    case TypeKind::Int8:
+      fmt = llvm_builder->CreateGlobalStringPtr("%hhd\n", "fmt");
+      break;
+    case TypeKind::UInt8:
+      fmt = llvm_builder->CreateGlobalStringPtr("%hhi\n", "fmt");
+      break;
+    case TypeKind::Int16:
+      fmt = llvm_builder->CreateGlobalStringPtr("%hd\n", "fmt");
+      break;
+    case TypeKind::UInt16:
+      fmt = llvm_builder->CreateGlobalStringPtr("%hi\n", "fmt");
+      break;
+    case TypeKind::Int32:
+    case TypeKind::Bool:
+      fmt = llvm_builder->CreateGlobalStringPtr("%d\n", "fmt");
+      break;
+    case TypeKind::UInt32:
+      fmt = llvm_builder->CreateGlobalStringPtr("%i\n", "fmt");
+      break;
+    case TypeKind::Int64:
+      fmt = llvm_builder->CreateGlobalStringPtr("%lld\n", "fmt");
+      break;
+    case TypeKind::UInt64:
+      fmt = llvm_builder->CreateGlobalStringPtr("%lli\n", "fmt");
+      break;
+    case TypeKind::Pointer:
+      fmt = llvm_builder->CreateGlobalStringPtr("%p\n", "fmt");
+      break;
+    case TypeKind::Float32:
+    case TypeKind::Float64:
+      fmt = llvm_builder->CreateGlobalStringPtr("%f\n", "fmt");
+      break;
+    default:
+      throw CodegenError(stmt.source_location,
+                         "Show isn't implemented for type: {}",
+                         stmt.expr_type->kind());
+  }
 
   auto* printf_fn = llvm_module->getFunction("printf");
 

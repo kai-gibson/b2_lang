@@ -300,4 +300,7 @@ class TypeInterner {
       -> FunctionType*;
 };
 
+// helpers
+auto is_float(Type* type) -> bool;
+
 #endif  // TYPE_EXAMPLE_H

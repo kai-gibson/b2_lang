@@ -63,16 +63,6 @@ auto int_is_in_range(mp::int128_t& value, Type* expected) -> bool {
   }
 }
 
-auto is_float(Type* type) -> bool {
-  switch (type->kind()) {
-    case TypeKind::Float32:
-    case TypeKind::Float64:
-      return true;
-    default:
-      return false;
-  }
-}
-
 auto float_is_in_range(double value, Type* expected) -> bool {
   switch (expected->kind()) {
     case TypeKind::Float32: {

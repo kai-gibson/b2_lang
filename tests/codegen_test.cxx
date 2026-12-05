@@ -17,7 +17,7 @@ auto codegen(const std::string& program) -> CodegenVisitor {
   auto type_checker = TypeCheckVisitor(&context);
   type_checker.visit_statement_node(root.get());
 
-  CodegenVisitor codegen;
+  CodegenVisitor codegen(&context);
   root->accept(codegen);
 
   if (llvm::verifyModule(*codegen.llvm_module, &llvm::errs()))
@@ -303,6 +303,24 @@ TEST(CodegenTest, GeneratesCallWithArgs) {
 }
 
 TEST(CodegenTest, MutatesPointerFromArgs) {
+  auto program = R"(
+    func square(input: *Int32) -> Int32
+      set input.* = input.* * input.*
+      return input.*
+    end
+    
+    func main() -> Int32
+      x = 8
+      _ = square(&x)
+      return x
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 64);
+}
+
+TEST(CodegenTest, MixedTypeArgs) {
   auto program = R"(
     func square(input: *Int32) -> Int32
       set input.* = input.* * input.*

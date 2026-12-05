@@ -16,6 +16,7 @@
 #include <optional>
 
 #include "ast.h"
+#include "context.h"
 #include "visitor.h"
 
 struct LoopBlocks {
@@ -35,7 +36,7 @@ class LoopBlockStack {
 
 class CodegenVisitor : public Visitor {
  public:
-  CodegenVisitor();
+  CodegenVisitor(Context* context);
   void visit(BinaryExpression& expr) override;
   void visit(FloatLiteralExpression& expr) override;
   void visit(VariableExpression& expr) override;
@@ -74,6 +75,7 @@ class CodegenVisitor : public Visitor {
   llvm::Function* current_function = nullptr;
 
   LoopBlockStack loop_block_stack;
+  Context* context;
 
  private:
   llvm::Value* result;
