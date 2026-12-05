@@ -28,6 +28,8 @@ enum class TokenType : int8_t {
   RSquareBracket,
   DotStar,
   Ampersand,
+  Comma,
+  SingleArrow,
 
   // Keywords
   Set,
@@ -65,27 +67,6 @@ constexpr auto KEYWORDS = to_static_map<std::string_view, TokenType>({
     {"break", TokenType::Break},
     {"in", TokenType::In},
     {"cycle", TokenType::Cycle},
-});
-
-constexpr auto SYMBOLS = to_static_map<std::string_view, TokenType>({
-    {"+", TokenType::Plus},
-    {"-", TokenType::Minus},
-    {"*", TokenType::Asterisk},
-    {"/", TokenType::ForwardSlash},
-    {"(", TokenType::LParen},
-    {")", TokenType::RParen},
-    {"=", TokenType::Assignment},
-    {":", TokenType::Colon},
-    {"<", TokenType::LessThan},
-    {">", TokenType::GreaterThan},
-    {"<=", TokenType::LessThanEquals},
-    {">=", TokenType::GreaterThanEquals},
-    {"==", TokenType::Equals},
-    {"!=", TokenType::NotEquals},
-    {"[", TokenType::LSquareBracket},
-    {"]", TokenType::RSquareBracket},
-    {".*", TokenType::DotStar},
-    {"&", TokenType::Ampersand},
 });
 
 constexpr auto PREFIX_TOKENS = to_static_set<TokenType>({

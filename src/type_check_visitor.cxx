@@ -177,12 +177,17 @@ void TypeCheckVisitor::visit_statement_if(IfStatement* ifstmt) {
   }
 }
 
+auto TypeCheckVisitor::block_statement(
+    std::vector<std::unique_ptr<ASTNode>>& statements) -> void {
+  for (const auto& stmt : statements) {
+    visit_statement_node(stmt.get());
+  }
+}
+
 void TypeCheckVisitor::visit_statement_block_stmt(BlockStatement* block) {
   variable_scope_stack.push();
 
-  for (const auto& stmt : block->statements) {
-    visit_statement_node(stmt.get());
-  }
+  block_statement(block->statements);
 
   variable_scope_stack.pop();
 }
@@ -198,15 +203,35 @@ void TypeCheckVisitor::visit_statement_var_assign(
 void TypeCheckVisitor::visit_statement_program(Program* prog) {
   for (auto& fn : prog->functions) {
     visit_statement_node(fn.get());
-    variable_scope_stack.pop();
   }
 }
 
 void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
-  visit_statement_node(fn->statements.get());
+  for (auto& param : fn->parameters) {
+    visit_statement_node(param.get());
+  }
 
-  // all functions return Int32 for now
-  function_map[fn->name] = context->type_interner.get_int32();
+  if (fn->return_type) {
+    fn->resolved_return_type = infer_expr(fn->return_type.get());
+  } else {
+    // default to unit with no annotation
+    fn->resolved_return_type = context->type_interner.get_unit();
+  }
+
+  variable_scope_stack.push();
+
+  // inject func params into scope
+  for (const auto& param : fn->parameters) {
+    auto func_param = cast<FunctionParameterStatement>(param.get());
+    variable_scope_stack.store(func_param->name, func_param->type);
+  }
+
+  auto statements = cast<BlockStatement>(fn->statements.get());
+  block_statement(statements->statements);
+
+  variable_scope_stack.pop();
+
+  function_map[fn->name] = fn->resolved_return_type;
 }
 
 void TypeCheckVisitor::visit_statement_show(ShowStatement* show) {
@@ -252,6 +277,9 @@ void TypeCheckVisitor::visit_statement_node(ASTNode* node) {
       break;
     case NodeKind::CycleStatement:
       visit_statement_cycle(cast<CycleStatement>(node));
+      break;
+    case NodeKind::FunctionParameterStatement:
+      visit_statement_param(cast<FunctionParameterStatement>(node));
       break;
     case NodeKind::FloatLiteralExpression:
     case NodeKind::BinaryExpression:
@@ -470,26 +498,17 @@ void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
       break;
 
     case NodeKind::CycleStatement:
-      [[fallthrough]];
     case NodeKind::BreakStatement:
-      [[fallthrough]];
     case NodeKind::LoopStatement:
-      [[fallthrough]];
     case NodeKind::BlockStatement:
-      [[fallthrough]];
     case NodeKind::IfStatement:
-      [[fallthrough]];
     case NodeKind::ReturnStatement:
-      [[fallthrough]];
     case NodeKind::ShowStatement:
-      [[fallthrough]];
     case NodeKind::VariableDeclarationStatement:
-      [[fallthrough]];
     case NodeKind::VariableAssignmentStatement:
-      [[fallthrough]];
     case NodeKind::Program:
-      [[fallthrough]];
     case NodeKind::FunctionDeclaration:
+    case NodeKind::FunctionParameterStatement:
       throw TypeError(node->source_location,
                       "Shouldn't ever call check on a statement...");
   }
@@ -705,6 +724,7 @@ auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
     case NodeKind::VariableAssignmentStatement:
     case NodeKind::Program:
     case NodeKind::FunctionDeclaration:
+    case NodeKind::FunctionParameterStatement:
       throw TypeError(node->source_location,
                       "Shouldn't ever call check on a statement...");
   }
@@ -730,4 +750,9 @@ void TypeCheckVisitor::visit_statement_cycle(CycleStatement* cycle) {
     throw TypeError(cycle->source_location,
                     "Cycle statement cannot appear outside a loop");
   }
+}
+
+void TypeCheckVisitor::visit_statement_param(
+    FunctionParameterStatement* param) {
+  param->type = infer_expr(param->type_identifier.get());
 }

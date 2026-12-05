@@ -28,6 +28,7 @@ auto is_symbol_char(char chr) -> bool {
     case ']':
     case '.':
     case '&':
+    case ',':
       return true;
     default:
       return false;
@@ -120,51 +121,15 @@ auto Lexer::parse_symbol() -> Token {
     case '+':
       advance();
       return {TokenType::Plus, "+", token_location};
-    case '-':
-      advance();
-      return {TokenType::Minus, "-", token_location};
     case '*':
       advance();
       return {TokenType::Asterisk, "*", token_location};
     case '/':
       advance();
       return {TokenType::ForwardSlash, "/", token_location};
-    case '=':
-      advance();
-      if (current() == '=') {
-        advance();
-        return {TokenType::Equals, "==", token_location};
-      } else {
-        return {TokenType::Assignment, "=", token_location};
-      }
     case ':':
       advance();
       return {TokenType::Colon, ":", token_location};
-    case '<':
-      advance();
-      if (current() == '=') {
-        advance();
-        return {TokenType::LessThanEquals, "<=", token_location};
-      } else {
-        return {TokenType::LessThan, "<", token_location};
-      }
-    case '>':
-      advance();
-      if (current() == '=') {
-        advance();
-        return {TokenType::GreaterThanEquals, ">=", token_location};
-      } else {
-        return {TokenType::GreaterThan, ">", token_location};
-      }
-    case '!':
-      if (peek() == '=') {
-        advance();
-        advance();
-        return {TokenType::NotEquals, "!=", token_location};
-      } else {
-        throw LexerError(token_location, "Error: Unknown token: {}{}", '!',
-                         current());
-      }
     case '[':
       advance();
       return {TokenType::LSquareBracket, "[", token_location};
@@ -174,6 +139,55 @@ auto Lexer::parse_symbol() -> Token {
     case '&':
       advance();
       return {TokenType::Ampersand, "&", token_location};
+    case ',':
+      advance();
+      return {TokenType::Comma, ",", token_location};
+    case '-': {
+      advance();
+      if (current() == '>') {
+        advance();
+        return {TokenType::SingleArrow, "->", token_location};
+      } else {
+        return {TokenType::Minus, "-", token_location};
+      }
+    }
+    case '=': {
+      advance();
+      if (current() == '=') {
+        advance();
+        return {TokenType::Equals, "==", token_location};
+      } else {
+        return {TokenType::Assignment, "=", token_location};
+      }
+    }
+    case '<': {
+      advance();
+      if (current() == '=') {
+        advance();
+        return {TokenType::LessThanEquals, "<=", token_location};
+      } else {
+        return {TokenType::LessThan, "<", token_location};
+      }
+    }
+    case '>': {
+      advance();
+      if (current() == '=') {
+        advance();
+        return {TokenType::GreaterThanEquals, ">=", token_location};
+      } else {
+        return {TokenType::GreaterThan, ">", token_location};
+      }
+    }
+    case '!': {
+      if (peek() == '=') {
+        advance();
+        advance();
+        return {TokenType::NotEquals, "!=", token_location};
+      } else {
+        throw LexerError(token_location, "Error: Unknown token: {}{}", '!',
+                         current());
+      }
+    }
     case '.': {
       if (peek() == '*') {
         advance();

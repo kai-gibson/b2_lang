@@ -116,6 +116,7 @@ class TypeCheckVisitor {
   void visit_statement_loop(LoopStatement* loop);
   void visit_statement_break(BreakStatement* brk);
   void visit_statement_cycle(CycleStatement* cycle);
+  void visit_statement_param(FunctionParameterStatement* param);
 
   void check_expr(ASTNode* node, Type* expected);
   void check_expr_int_literal(IntLiteralExpression* node, Type* expected);
@@ -141,6 +142,9 @@ class TypeCheckVisitor {
   auto infer_unary_expr(UnaryExpression* node) -> Type*;
   auto infer_address_of_expr(AddressOfExpression* node) -> Type*;
   auto infer_deref_expr(DereferenceExpression* node) -> Type*;
+
+  auto block_statement(std::vector<std::unique_ptr<ASTNode>>& statements)
+      -> void;
 
   /// Always resolves to non-literal concrete type
   /// by defaulting literals and pushing them back down.

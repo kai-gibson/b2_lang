@@ -304,15 +304,37 @@ auto Parser::parse_statement() -> std::unique_ptr<ASTNode> {
   }
 };
 
+auto Parser::parse_param() -> std::unique_ptr<ASTNode> {
+  auto [_, name, source_location] = consume(TokenType::Identifier);
+  consume(TokenType::Colon);
+  auto type = parse_type_expression();
+
+  if (peek().type == TokenType::Comma) consume(TokenType::Comma);
+
+  return std::make_unique<FunctionParameterStatement>(name, std::move(type),
+                                                      source_location);
+}
+
 auto Parser::parse_function_declaration() -> std::unique_ptr<ASTNode> {
   consume(TokenType::Function);
   auto [_, name, source_location] = consume(TokenType::Identifier);
 
   auto func = std::make_unique<FunctionDeclaration>(name, source_location);
 
+  // params
   consume(TokenType::LParen);
+  while (peek().type != TokenType::RParen) {
+    func->parameters.push_back(parse_param());
+  }
   consume(TokenType::RParen);
 
+  // return type
+  if (peek().type == TokenType::SingleArrow) {
+    consume(TokenType::SingleArrow);
+    func->return_type = parse_type_expression();
+  }
+
+  // body
   func->statements = parse_block_statement({TokenType::End});
   consume(TokenType::End);
 

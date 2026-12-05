@@ -74,6 +74,8 @@ auto CodegenVisitor::get_llvm_type(SourceLocation source_location, Type* type)
       return llvm::Type::getDoubleTy(*llvm_context);
     case TypeKind::Pointer:
       return llvm::PointerType::getUnqual(*llvm_context);
+    case TypeKind::Unit:
+      return llvm::Type::getVoidTy(*llvm_context);
 
     case TypeKind::String:
       throw CodegenError(source_location,
@@ -394,6 +396,27 @@ void CodegenVisitor::visit(AddressOfExpression& addr) {
 void CodegenVisitor::visit(DereferenceExpression& deref) {
   auto type = get_llvm_type(deref.source_location, deref.resolved_type);
   result = llvm_builder->CreateLoad(type, emit_address(&deref));
+}
+
+void CodegenVisitor::visit(FunctionParameterStatement& param) {
+  auto* exists = named_values[param.name];
+  if (exists) {
+    throw CodegenError(
+        param.source_location,
+        "Cannot declare same variable twice; use `set x = 1` to modify "
+        "value");
+  }
+
+  if (!param.type) {
+    throw CodegenError(param.source_location,
+                       "Unable to resolve variable type");
+  }
+
+  auto type = get_llvm_type(param.source_location, param.type);
+  auto* alloca = llvm_builder->CreateAlloca(type, nullptr, param.name);
+  named_values[param.name] = alloca;
+  result = alloca;
+  return;
 }
 
 auto CodegenVisitor::emit_address(ASTNode* node) -> llvm::Value* {

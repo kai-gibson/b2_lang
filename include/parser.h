@@ -76,6 +76,7 @@ class Parser {
       -> std::unique_ptr<ASTNode>;
   auto parse_address_of_expression(int32_t binding_power_min)
       -> std::unique_ptr<ASTNode>;
+  auto parse_param() -> std::unique_ptr<ASTNode>;
 
   // vars
   const Tokens& tokens;

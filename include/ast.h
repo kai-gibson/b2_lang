@@ -36,6 +36,7 @@ enum class NodeKind : uint8_t {
   UnaryExpression,
   AddressOfExpression,
   DereferenceExpression,
+  FunctionParameterStatement,
 };
 
 /*
@@ -158,7 +159,28 @@ struct FunctionDeclaration : public ASTNode {
       : ASTNode(source_location, KIND), name(std::move(name)) {}
 
   std::string name;
+  std::vector<std::unique_ptr<ASTNode>> parameters;
+
+  std::unique_ptr<ASTNode> return_type;
   std::unique_ptr<ASTNode> statements;
+
+  Type* resolved_return_type = nullptr;
+  void accept(Visitor& v) override;
+};
+
+struct FunctionParameterStatement : public ASTNode {
+  static constexpr NodeKind KIND = NodeKind::FunctionParameterStatement;
+
+  FunctionParameterStatement(std::string name,
+                             std::unique_ptr<ASTNode> type_identifier,
+                             SourceLocation source_location)
+      : ASTNode(source_location, KIND),
+        name(std::move(name)),
+        type_identifier(std::move(type_identifier)) {}
+
+  std::string name;
+  std::unique_ptr<ASTNode> type_identifier;
+  Type* type;
   void accept(Visitor& v) override;
 };
 
@@ -295,6 +317,7 @@ struct DereferenceExpression : public ASTNode {
 template <class T>
 auto cast(ASTNode* node) -> T* {
   assert(node->kind() == T::KIND);
+  if (node->kind() != T::KIND) throw std::runtime_error("Bad AST cast");
 
   return static_cast<T*>(node);
 }

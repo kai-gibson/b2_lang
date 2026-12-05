@@ -1,7 +1,7 @@
 #ifndef TYPE_EXAMPLE_H
 #define TYPE_EXAMPLE_H
 
-#include <boost/container_hash/hash.hpp>
+// #include <boost/container_hash/hash.hpp>
 #include <cstdint>
 #include <magic_enum/magic_enum_containers.hpp>
 #include <memory_resource>
@@ -27,6 +27,7 @@ enum class TypeKind : uint8_t {
   String,
   Bool,
   Pointer,
+  Unit,
 };
 
 enum class TypeFlag : uint8_t {
@@ -180,6 +181,11 @@ struct BoolType : public Type {
   BoolType() : Type(KIND) {}
 };
 
+struct UnitType : public Type {
+  static constexpr TypeKind KIND = TypeKind::Unit;
+  UnitType() : Type(KIND) {}
+};
+
 enum class BinaryReturnType : uint8_t { Same, Bool };
 enum class UnaryReturnType : uint8_t { Same };
 
@@ -253,6 +259,7 @@ class TypeInterner {
   auto get_float_literal() -> Type*;
   auto get_float32() -> Type*;
   auto get_float64() -> Type*;
+  auto get_unit() -> Type*;
 };
 
 #endif  // TYPE_EXAMPLE_H

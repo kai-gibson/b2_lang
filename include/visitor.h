@@ -25,6 +25,7 @@ struct Visitor {
   virtual void visit(UnaryExpression& expr) = 0;
   virtual void visit(AddressOfExpression& expr) = 0;
   virtual void visit(DereferenceExpression& expr) = 0;
+  virtual void visit(FunctionParameterStatement& stmt) = 0;
 };
 
 #endif  // VISITOR_H

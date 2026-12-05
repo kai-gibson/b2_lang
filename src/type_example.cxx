@@ -45,6 +45,8 @@ auto TypeInterner::from_kind(TypeKind kind) -> Type* {
       return get_int_literal();
     case TypeKind::FloatLiteral:
       return get_float_literal();
+    case TypeKind::Unit:
+      return get_unit();
     default:
       return nullptr;
   }
@@ -77,6 +79,7 @@ auto TypeInterner::get_float_literal() -> Type* {
 }
 auto TypeInterner::get_float32() -> Type* { return get<Float32Type>(); }
 auto TypeInterner::get_float64() -> Type* { return get<Float64Type>(); }
+auto TypeInterner::get_unit() -> Type* { return get<UnitType>(); }
 
 auto binary_op_rule(BinaryOperation op) -> BinaryOpRule {
   switch (op) {
@@ -144,6 +147,7 @@ auto Type::flags() const -> bitset<TypeFlag> {
       return {TypeFlag::Ptr};
 
     case TypeKind::String:
+    case TypeKind::Unit:
       return bitset<TypeFlag>{};
   }
 }

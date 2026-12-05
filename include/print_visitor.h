@@ -126,6 +126,10 @@ struct PrintVisitor : public Visitor {
     auto print_node = printer.add_node("FunctionDeclaration");
     printer.add_string_value(func.name);
 
+    if (func.return_type) func.return_type->accept(*this);
+    print_type(func.resolved_return_type, "ResolvedReturnType");
+
+    for (const auto& param : func.parameters) param->accept(*this);
     func.statements->accept(*this);
   }
 
@@ -211,6 +215,13 @@ struct PrintVisitor : public Visitor {
     auto node = printer.add_node(addr.kind());
     print_type(addr.resolved_type);
     addr.pointer->accept(*this);
+  }
+
+  void visit(FunctionParameterStatement& param) override {
+    auto node = printer.add_node(param.kind());
+    print_type(param.type);
+
+    if (param.type_identifier != nullptr) param.type_identifier->accept(*this);
   }
 };
 
