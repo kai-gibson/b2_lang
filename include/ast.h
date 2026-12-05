@@ -164,7 +164,7 @@ struct FunctionDeclaration : public ASTNode {
   std::unique_ptr<ASTNode> return_type;
   std::unique_ptr<ASTNode> statements;
 
-  Type* resolved_return_type = nullptr;
+  FunctionType* resolved_type = nullptr;
   void accept(Visitor& v) override;
 };
 

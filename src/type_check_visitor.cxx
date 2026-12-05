@@ -213,11 +213,12 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
     visit_statement_node(param.get());
   }
 
+  Type* return_type{};
   if (fn->return_type) {
-    fn->resolved_return_type = infer_expr(fn->return_type.get());
+    return_type = infer_expr(fn->return_type.get());
   } else {
     // default to unit with no annotation
-    fn->resolved_return_type = context->type_interner.get_unit();
+    return_type = context->type_interner.get_unit();
   }
 
   // build function type
@@ -229,8 +230,8 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
     param_span[index] = param->type;
   }
 
-  auto func_type =
-      context->type_interner.get_function(fn->resolved_return_type, param_span);
+  fn->resolved_type =
+      context->type_interner.get_function(return_type, param_span);
 
   variable_scope_stack.push();
 
@@ -245,7 +246,7 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
 
   variable_scope_stack.pop();
 
-  function_map[fn->name] = func_type;
+  function_map[fn->name] = fn->resolved_type;
 }
 
 void TypeCheckVisitor::visit_statement_show(ShowStatement* show) {
@@ -256,14 +257,14 @@ void TypeCheckVisitor::visit_statement_return(ReturnStatement* ret) {
   if (current_function == nullptr)
     throw std::runtime_error("Current function is nullptr!");
 
-  if (current_function->resolved_return_type ==
+  if (current_function->resolved_type->return_type ==
       context->type_interner.get_unit()) {
     throw TypeError(ret->source_location,
                     "Can't return inside a function with no return type");
   }
 
-  check_expr(ret->expr.get(), current_function->resolved_return_type);
-  ret->expr_type = current_function->resolved_return_type;
+  check_expr(ret->expr.get(), current_function->resolved_type->return_type);
+  ret->expr_type = current_function->resolved_type->return_type;
 }
 
 /// Recursive visitor for statements. This is not for expressions.
@@ -362,7 +363,7 @@ void TypeCheckVisitor::check_func_args(FunctionCallExpression* call,
         call->name, target_func->parameters.size(), call->arguments.size());
   }
 
-  for (size_t index = 1; index < target_func->parameters.size(); index++) {
+  for (size_t index = 0; index < target_func->parameters.size(); index++) {
     check_expr(call->arguments.at(index).get(), target_func->parameters[index]);
   }
 }
@@ -380,7 +381,8 @@ void TypeCheckVisitor::check_expr_func_call(FunctionCallExpression* node,
   if (target_func->return_type != expected) {
     throw TypeError(node->source_location,
                     "Expected {}, Got {} from call to function \"{}\"",
-                    expected->kind(), it->second->kind(), node->name);
+                    expected->kind(), target_func->return_type->kind(),
+                    node->name);
   }
 
   check_func_args(node, target_func);

@@ -60,7 +60,7 @@ TEST(TypeCheckTest, ChecksFloat64FromLiteralRet) {
 
   ASSERT_EQ(fns.size(), 2);
   auto test_fn = cast<FunctionDeclaration>(fns.at(0).get());
-  ASSERT_EQ(test_fn->resolved_return_type->kind(), TypeKind::Float64);
+  ASSERT_EQ(test_fn->resolved_type->return_type->kind(), TypeKind::Float64);
 
   auto statements = cast<BlockStatement>(test_fn->statements.get());
   ASSERT_EQ(statements->statements.size(), 1);
@@ -623,6 +623,46 @@ TEST(TypeCheckTest, CanAccessParamsInFuncBody) {
       cast<FunctionParameterStatement>(sum_func->parameters.at(1).get());
   auto type_b = param_b->type;
   ASSERT_EQ(type_b->kind(), TypeKind::Int32);
+}
+
+TEST(TypeCheckTest, ChecksFuncArguments) {
+  CHECK_FNS(fns, R"(
+    func sum(a: Int32, b: Int32) -> Int32
+      set a = b
+    end
+
+    func main() -> Int32
+      return sum(1, 2)
+    end
+  )");
+
+  ASSERT_EQ(fns.size(), 2);
+  auto sum_func = cast<FunctionDeclaration>(fns.at(0).get());
+  ASSERT_EQ(sum_func->parameters.size(), 2);
+
+  auto sum_func_type = sum_func->resolved_type;
+  ASSERT_EQ(sum_func_type->return_type->kind(), TypeKind::Int32);
+
+  auto params = sum_func_type->parameters;
+  ASSERT_EQ(params.size(), 2);
+  ASSERT_EQ(params[0]->kind(), TypeKind::Int32);
+  ASSERT_EQ(params[1]->kind(), TypeKind::Int32);
+
+  auto call_expr = cast<FunctionCallExpression>(
+      cast<ReturnStatement>(
+          cast<BlockStatement>(
+              cast<FunctionDeclaration>(fns.at(1).get())->statements.get())
+              ->statements.at(0)
+              .get())
+          ->expr.get());
+
+  ASSERT_EQ(call_expr->arguments.size(), sum_func_type->parameters.size());
+
+  auto arg_a = cast<IntLiteralExpression>(call_expr->arguments.at(0).get());
+  ASSERT_EQ(arg_a->resolved_type, sum_func_type->parameters[0]);
+
+  auto arg_b = cast<IntLiteralExpression>(call_expr->arguments.at(1).get());
+  ASSERT_EQ(arg_b->resolved_type, sum_func_type->parameters[1]);
 }
 
 TEST(TypeCheckTest, ThrowsOnValueExprInAssignment) {

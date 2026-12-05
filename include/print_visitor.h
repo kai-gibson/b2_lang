@@ -68,6 +68,13 @@ struct PrintVisitor : public Visitor {
     if (resolved_type->kind() == TypeKind::Pointer) {
       auto base = cast<PointerType>(resolved_type)->base;
       print_type(base, "BaseType");
+    } else if (resolved_type->kind() == TypeKind::Function) {
+      auto func = cast<FunctionType>(resolved_type);
+      print_type(func->return_type, "ReturnType");
+
+      for (auto param : func->parameters) {
+        print_type(param, "ParamType");
+      }
     }
   }
 
@@ -127,7 +134,7 @@ struct PrintVisitor : public Visitor {
     printer.add_string_value(func.name);
 
     if (func.return_type) func.return_type->accept(*this);
-    print_type(func.resolved_return_type, "ResolvedReturnType");
+    print_type(func.resolved_type);
 
     for (const auto& param : func.parameters) param->accept(*this);
     func.statements->accept(*this);
@@ -136,6 +143,8 @@ struct PrintVisitor : public Visitor {
   void visit(FunctionCallExpression& call) override {
     auto print_node = printer.add_node("FunctionCall");
     printer.add_string_value(call.name);
+
+    for (const auto& arg : call.arguments) arg->accept(*this);
   }
 
   void visit(Program& program) override {

@@ -265,7 +265,7 @@ void CodegenVisitor::visit(ShowStatement& stmt) {
 void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
   named_values.clear();
 
-  if (func_declaration.resolved_return_type == nullptr) {
+  if (func_declaration.resolved_type->return_type == nullptr) {
     throw CodegenError(func_declaration.source_location,
                        "Return type not resolved for function {}",
                        func_declaration.name);
@@ -280,7 +280,7 @@ void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
 
   auto func_type = llvm::FunctionType::get(
       get_llvm_type(func_declaration.source_location,
-                    func_declaration.resolved_return_type),
+                    func_declaration.resolved_type->return_type),
       params, false);
 
   auto* func =
