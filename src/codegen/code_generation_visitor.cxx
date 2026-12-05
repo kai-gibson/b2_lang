@@ -255,8 +255,23 @@ void CodegenVisitor::visit(ShowStatement& stmt) {
 void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
   named_values.clear();
 
-  auto* func_type =
-      llvm::FunctionType::get(llvm::Type::getInt32Ty(*llvm_context), false);
+  if (func_declaration.resolved_return_type == nullptr) {
+    throw CodegenError(func_declaration.source_location,
+                       "Return type not resolved for function {}",
+                       func_declaration.name);
+  }
+
+  std::vector<llvm::Type*> params;
+  for (auto& p : func_declaration.parameters) {
+    auto param = emit(*p);
+    params.push_back(param->getType());
+  }
+
+  auto func_type = llvm::FunctionType::get(
+      get_llvm_type(func_declaration.source_location,
+                    func_declaration.resolved_return_type),
+      params, false);
+
   auto* func =
       llvm::Function::Create(func_type, llvm::Function::ExternalLinkage,
                              func_declaration.name, *llvm_module);

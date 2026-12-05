@@ -59,7 +59,7 @@ auto run(const std::string& program, int64_t& out_result) -> void {
 
 TEST(CodegenTest, GeneratesSimpleFunction) {
   auto program = R"(
-    func main()
+    func main() -> Int32
       return 1
     end
   )";
@@ -71,7 +71,7 @@ TEST(CodegenTest, GeneratesSimpleFunction) {
 
 TEST(CodegenTest, GeneratesVariableDeclaration) {
   auto program = R"(
-    func main()
+    func main() -> Int32
       x = 10
 
       show x
@@ -85,7 +85,7 @@ TEST(CodegenTest, GeneratesVariableDeclaration) {
 
 TEST(CodegenTest, GeneratesVariableAssignmentSwap) {
   auto program = R"(
-    func main()
+    func main() -> Int32
       x = 123
       y = 456
       set x = y
@@ -100,7 +100,7 @@ TEST(CodegenTest, GeneratesVariableAssignmentSwap) {
 
 TEST(CodegenTest, GeneratesIfStatement) {
   auto program = R"(
-    func main()
+    func main() -> Int32
       if 2 == 2
         return 8
       end
@@ -115,7 +115,7 @@ TEST(CodegenTest, GeneratesIfStatement) {
 
 TEST(CodegenTest, GeneratesElseIfStatement) {
   auto program = R"(
-    func main()
+    func main() -> Int32
       x = 5
   
       if x > 5
@@ -136,7 +136,7 @@ TEST(CodegenTest, GeneratesElseIfStatement) {
 
 TEST(CodegenTest, GeneratesLoopWithBreak) {
   auto program = R"(
-    func main()
+    func main() -> Int32
       x = 1
 
       loop 
@@ -154,7 +154,7 @@ TEST(CodegenTest, GeneratesLoopWithBreak) {
 
 TEST(CodegenTest, GeneratesLoopWithCycle) {
   auto program = R"(
-    func main() 
+    func main() -> Int32
       x = 1
     
       loop 
@@ -173,7 +173,7 @@ TEST(CodegenTest, GeneratesLoopWithCycle) {
 
 TEST(CodegenTest, GeneratesNestedLoop) {
   auto program = R"(
-    func main() 
+    func main() -> Int32
       x = 1
       y = 1
 
@@ -197,7 +197,7 @@ TEST(CodegenTest, GeneratesNestedLoop) {
 
 TEST(CodegenTest, GeneratesNegativeReturn) {
   auto program = R"(
-    func main() 
+    func main() -> Int32
       return -100
     end
   )";
@@ -208,7 +208,7 @@ TEST(CodegenTest, GeneratesNegativeReturn) {
 
 TEST(CodegenTest, GeneratesNotExpr) {
   auto program = R"(
-    func main() 
+    func main() -> Int32
       if not (1 == 2)
         return 10
       else
@@ -225,7 +225,7 @@ TEST(CodegenTest, GeneratesNotExpr) {
 
 TEST(CodegenTest, GeneratesPointerReturn) {
   auto program = R"(
-    func main() 
+    func main() -> Int32
       x = 10
       ptr = &x
 
@@ -239,7 +239,7 @@ TEST(CodegenTest, GeneratesPointerReturn) {
 
 TEST(CodegenTest, GeneratesPointerUpdate) {
   auto program = R"(
-    func main() 
+    func main() -> Int32
       x = 10
       ptr = &x
 
@@ -255,7 +255,7 @@ TEST(CodegenTest, GeneratesPointerUpdate) {
 
 TEST(CodegenTest, GeneratesPointerWrite) {
   auto program = R"(
-    func main() 
+    func main() -> Int32
       x = 10
       ptr = &x
 
