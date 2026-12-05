@@ -261,12 +261,14 @@ void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
                        func_declaration.name);
   }
 
+  // build vec of param types - don't emit them yet
   std::vector<llvm::Type*> params;
   for (auto& p : func_declaration.parameters) {
-    auto param = emit(*p);
-    params.push_back(param->getType());
+    auto param = cast<FunctionParameterStatement>(p.get());
+    params.push_back(get_llvm_type(param->source_location, param->type));
   }
 
+  std::clog << "Emitting assigning func\n";
   auto func_type = llvm::FunctionType::get(
       get_llvm_type(func_declaration.source_location,
                     func_declaration.resolved_return_type),
@@ -279,6 +281,11 @@ void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
   this->current_function = func;
   auto* entry = llvm::BasicBlock::Create(*llvm_context, "entry", func);
   llvm_builder->SetInsertPoint(entry);
+
+  // emit alloca's and stores for params
+  for (auto& p : func_declaration.parameters) {
+    auto _ = emit(*p);
+  }
 
   result = emit(*func_declaration.statements);
 }
@@ -424,11 +431,12 @@ void CodegenVisitor::visit(FunctionParameterStatement& param) {
 
   if (!param.type) {
     throw CodegenError(param.source_location,
-                       "Unable to resolve variable type");
+                       "Unable to resolve parameter type");
   }
 
   auto type = get_llvm_type(param.source_location, param.type);
   auto* alloca = llvm_builder->CreateAlloca(type, nullptr, param.name);
+
   named_values[param.name] = alloca;
   result = alloca;
   return;

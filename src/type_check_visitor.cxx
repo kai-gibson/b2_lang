@@ -240,7 +240,8 @@ void TypeCheckVisitor::visit_statement_show(ShowStatement* show) {
 }
 
 void TypeCheckVisitor::visit_statement_return(ReturnStatement* ret) {
-  if (current_function == nullptr) throw std::runtime_error("what?");
+  if (current_function == nullptr)
+    throw std::runtime_error("Current function is nullptr!");
 
   if (current_function->resolved_return_type ==
       context->type_interner.get_unit()) {
