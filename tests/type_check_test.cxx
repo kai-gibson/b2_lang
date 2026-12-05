@@ -49,13 +49,24 @@ TEST(TypeCheckTest, InfersFloat64FromLiteralDecl) {
   ASSERT_EQ(stmt->declaration_type->kind(), TypeKind::Float64);
 }
 
-TEST(TypeCheckTest, InfersFloat64FromLiteralRet) {
-  CHECK_EXPR(root, "return 12.1234");
+TEST(TypeCheckTest, ChecksFloat64FromLiteralRet) {
+  CHECK_FNS(fns, R"(
+  func test() -> Float64
+    return 12.1234
+  end
 
-  auto stmt = cast<ReturnStatement>(root.get());
+  func main() -> Int32 return 0 end
+  )");
 
-  ASSERT_NE(stmt->expr_type, nullptr);
-  ASSERT_EQ(stmt->expr_type->kind(), TypeKind::Float64);
+  ASSERT_EQ(fns.size(), 2);
+  auto test_fn = cast<FunctionDeclaration>(fns.at(0).get());
+  ASSERT_EQ(test_fn->resolved_return_type->kind(), TypeKind::Float64);
+
+  auto statements = cast<BlockStatement>(test_fn->statements.get());
+  ASSERT_EQ(statements->statements.size(), 1);
+
+  auto ret_stmt = cast<ReturnStatement>(statements->statements.at(0).get());
+  ASSERT_EQ(ret_stmt->expr_type->kind(), TypeKind::Float64);
 }
 
 TEST(TypeCheckTest, InfersFloat64FromLiteralShow) {
@@ -627,5 +638,23 @@ TEST(TypeCheckTest, ThrowsOnValueExprInAssignment) {
     ASSERT_THAT(
         e.what(),
         HasSubstr("Cannot assign to value expression: IntLiteralExpression"));
+  }
+}
+
+TEST(TypeCheckTest, ThrowsOnReturnInUnitFunc) {
+  using ::testing::HasSubstr;
+  using ::testing::Not;
+
+  try {
+    CHECK_FNS(fns, R"(
+      func unit()
+        return 22
+      end
+    )");
+    ASSERT_TRUE(false);
+  } catch (TypeError& e) {
+    ASSERT_THAT(
+        e.what(),
+        HasSubstr("Can't return inside a function with no return type"));
   }
 }

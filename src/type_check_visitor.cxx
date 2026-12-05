@@ -207,6 +207,7 @@ void TypeCheckVisitor::visit_statement_program(Program* prog) {
 }
 
 void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
+  this->current_function = fn;
   for (auto& param : fn->parameters) {
     visit_statement_node(param.get());
   }
@@ -239,7 +240,16 @@ void TypeCheckVisitor::visit_statement_show(ShowStatement* show) {
 }
 
 void TypeCheckVisitor::visit_statement_return(ReturnStatement* ret) {
-  ret->expr_type = infer_expr_top_level(ret->expr.get());
+  if (current_function == nullptr) throw std::runtime_error("what?");
+
+  if (current_function->resolved_return_type ==
+      context->type_interner.get_unit()) {
+    throw TypeError(ret->source_location,
+                    "Can't return inside a function with no return type");
+  }
+
+  check_expr(ret->expr.get(), current_function->resolved_return_type);
+  ret->expr_type = current_function->resolved_return_type;
 }
 
 /// Recursive visitor for statements. This is not for expressions.
