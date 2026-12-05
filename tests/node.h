@@ -45,7 +45,7 @@ auto parse_simple_expression(const std::string& body, Node& node) -> void;
   ASSERT_NO_FATAL_FAILURE(parse_statements(EXPR, NAME));
 
 #define PARSE_FNS(NAME, EXPR) \
-  Program* NAME = nullptr;    \
+  Nodes NAME;                 \
   ASSERT_NO_FATAL_FAILURE(parse_functions(EXPR, NAME));
 
 auto check_functions(const std::string& program, Nodes& nodes) -> void;
@@ -62,6 +62,6 @@ auto check_simple_expression(const std::string& body, Node& node) -> void;
   ASSERT_NO_FATAL_FAILURE(check_statements(EXPR, NAME));
 
 #define CHECK_FNS(NAME, EXPR) \
-  Program* NAME = nullptr;    \
+  Nodes NAME;                 \
   ASSERT_NO_FATAL_FAILURE(check_functions(EXPR, NAME));
 #endif  // NODE_H

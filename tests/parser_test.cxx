@@ -438,3 +438,49 @@ TEST(ParserTest, ParsesDereferenceExpr) {
   auto deref = cast<DereferenceExpression>(show_stmt->expr.get());
   ASSERT_NO_FATAL_FAILURE(cast<VariableExpression>(deref->pointer.get()));
 }
+
+TEST(ParserTest, ParsesFuncParams) {
+  PARSE_FNS(fns, R"(
+    func sum(a: Int32, b: Int64)
+    end
+
+    func main()
+    end
+  )");
+
+  ASSERT_EQ(fns.size(), 2);
+
+  auto sum_func = cast<FunctionDeclaration>(fns.at(0).get());
+  ASSERT_EQ(sum_func->parameters.size(), 2);
+
+  auto param_a =
+      cast<FunctionParameterStatement>(sum_func->parameters.at(0).get());
+  ASSERT_EQ(param_a->name, "a");
+
+  auto type_param_a = cast<TypeExpression>(param_a->type_identifier.get());
+  ASSERT_EQ(type_param_a->name, "Int32");
+
+  auto param_b =
+      cast<FunctionParameterStatement>(sum_func->parameters.at(1).get());
+  ASSERT_EQ(param_b->name, "b");
+
+  auto type_param_b = cast<TypeExpression>(param_b->type_identifier.get());
+  ASSERT_EQ(type_param_b->name, "Int64");
+}
+
+TEST(ParserTest, ParsesFuncReturn) {
+  PARSE_FNS(fns, R"(
+    func sum() -> Int32
+      return 1
+    end
+
+    func main()
+    end
+  )");
+
+  ASSERT_EQ(fns.size(), 2);
+  auto sum_func = cast<FunctionDeclaration>(fns.at(0).get());
+
+  auto return_type = cast<TypeExpression>(sum_func->return_type.get());
+  ASSERT_EQ(return_type->name, "Int32");
+}

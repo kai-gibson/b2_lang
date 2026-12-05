@@ -589,6 +589,31 @@ TEST(TypeCheckTest, ChecksInt32FromDeref) {
   ASSERT_EQ(deref->resolved_type->kind(), TypeKind::Int32);
 }
 
+TEST(TypeCheckTest, CanAccessParamsInFuncBody) {
+  CHECK_FNS(fns, R"(
+    func sum(a: Int32, b: Int32)
+      set a = b
+    end
+
+    func main()
+    end
+  )");
+
+  ASSERT_EQ(fns.size(), 2);
+  auto sum_func = cast<FunctionDeclaration>(fns.at(0).get());
+  ASSERT_EQ(sum_func->parameters.size(), 2);
+
+  auto param_a =
+      cast<FunctionParameterStatement>(sum_func->parameters.at(0).get());
+  auto type_a = param_a->type;
+  ASSERT_EQ(type_a->kind(), TypeKind::Int32);
+
+  auto param_b =
+      cast<FunctionParameterStatement>(sum_func->parameters.at(1).get());
+  auto type_b = param_b->type;
+  ASSERT_EQ(type_b->kind(), TypeKind::Int32);
+}
+
 TEST(TypeCheckTest, ThrowsOnValueExprInAssignment) {
   using ::testing::HasSubstr;
   using ::testing::Not;

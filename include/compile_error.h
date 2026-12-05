@@ -66,7 +66,7 @@ class CodegenError : public std::exception {
   CodegenError(SourceLocation source_location, std::format_string<Args...> fmt,
                Args&&... args) {
     auto msg = std::format(fmt, std::forward<Args>(args)...);
-    error = std::format("Type Error: {} - {} line {} column {}", msg,
+    error = std::format("Codegen Error: {} - {} line {} column {}", msg,
                         source_location.filename, source_location.line,
                         source_location.column);
   }

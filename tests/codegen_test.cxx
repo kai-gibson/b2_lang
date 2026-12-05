@@ -267,3 +267,22 @@ TEST(CodegenTest, GeneratesPointerWrite) {
   RUN(output, program);
   ASSERT_EQ(output, 20);
 }
+
+TEST(CodegenTest, GeneratesMultipleFunctions) {
+  auto program = R"(
+    func a() -> Int32
+      return 1
+    end
+    
+    func b() -> Int32
+      return 2
+    end
+    
+    func main() -> Int32
+      return a() + b() + 3
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 6);
+}
