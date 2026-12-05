@@ -320,11 +320,17 @@ void CodegenVisitor::visit(PointerTypeExpression& ret) { (void)ret; }
 
 void CodegenVisitor::visit(FunctionCallExpression& funccall) {
   auto* fn = llvm_module->getFunction(funccall.name);
-  if (!fn)
+  if (!fn) {
     throw CodegenError(funccall.source_location, "Function {} does not exist",
                        funccall.name);
+  }
 
-  result = llvm_builder->CreateCall(fn->getFunctionType(), fn, {});
+  std::vector<llvm::Value*> args;
+  args.reserve(funccall.arguments.size());
+
+  for (const auto& arg : funccall.arguments) args.push_back(emit(*arg));
+
+  result = llvm_builder->CreateCall(fn->getFunctionType(), fn, args);
 }
 
 void CodegenVisitor::visit(IfStatement& if_stmt) {

@@ -286,3 +286,18 @@ TEST(CodegenTest, GeneratesMultipleFunctions) {
   RUN(output, program);
   ASSERT_EQ(output, 6);
 }
+
+TEST(CodegenTest, GeneratesCallWithArgs) {
+  auto program = R"(
+    func sum(a: Int32, b: Int32) -> Int32
+      return a + b
+    end
+    
+    func main() -> Int32
+      return sum(1, 2)
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 3);
+}
