@@ -326,6 +326,7 @@ auto Parser::parse_function_declaration() -> std::unique_ptr<ASTNode> {
   auto [_, name, source_location] = consume(TokenType::Identifier);
 
   auto func = std::make_unique<FunctionDeclaration>(name, source_location);
+  this->current_function = func.get();
 
   // params
   consume(TokenType::LParen);
@@ -344,6 +345,7 @@ auto Parser::parse_function_declaration() -> std::unique_ptr<ASTNode> {
   func->statements = parse_block_statement({TokenType::End});
   consume(TokenType::End);
 
+  this->current_function = nullptr;
   return std::move(func);
 }
 
@@ -359,8 +361,18 @@ auto Parser::parse_top_level() -> std::unique_ptr<ASTNode> {
 
 auto Parser::parse_return_statement() -> std::unique_ptr<ASTNode> {
   auto ret = consume(TokenType::Return);
+  if (current_function == nullptr) {
+    throw ParseError(ret.source_location,
+                     "Return statement is not inside a function");
+  }
 
-  return std::make_unique<ReturnStatement>(parse_expression(0),
+  std::unique_ptr<ASTNode> expr = nullptr;
+
+  if (current_function->return_type != nullptr) {
+    expr = parse_expression(0);
+  }
+
+  return std::make_unique<ReturnStatement>(std::move(expr),
                                            ret.source_location);
 }
 

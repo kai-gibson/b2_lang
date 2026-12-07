@@ -209,7 +209,7 @@ struct ReturnStatement : public ASTNode {
   ReturnStatement(std::unique_ptr<ASTNode> expr, SourceLocation source_location)
       : ASTNode(source_location, KIND), expr(std::move(expr)) {}
 
-  std::unique_ptr<ASTNode> expr;
+  std::unique_ptr<ASTNode> expr = nullptr;
   Type* expr_type;
   void accept(Visitor& v) override;
 };

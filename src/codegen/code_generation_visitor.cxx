@@ -353,16 +353,23 @@ void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
   result = emit(*func_declaration.statements);
   auto return_type = func_declaration.resolved_type->return_type;
 
-  // void functions don't need a return
+  // if a unit func has no return, add one
   if (return_type == context->type_interner.get_unit()) {
-    llvm_builder->CreateRetVoid();
+    if (llvm_builder->GetInsertBlock() != nullptr &&
+        llvm_builder->GetInsertBlock()->getTerminator() == nullptr) {
+      llvm_builder->CreateRetVoid();
+    }
   }
 }
 
 void CodegenVisitor::visit(ReturnStatement& ret) {
-  auto value = emit(*ret.expr);
+  if (ret.expr != nullptr) {
+    auto value = emit(*ret.expr);
 
-  result = llvm_builder->CreateRet(value);
+    result = llvm_builder->CreateRet(value);
+  } else {
+    result = llvm_builder->CreateRetVoid();
+  }
 }
 
 void CodegenVisitor::visit(TypeExpression& ret) { (void)ret; }

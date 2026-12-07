@@ -197,11 +197,11 @@ TEST(ParserTest, ParsesMultAddOrder) {
 TEST(ParserTest, ParsesSimpleFunction) {
   constexpr auto program = R"(
     func one()
-      return 1
+      return
     end
 
-    func main() 
-      return ret_one()
+    func main() -> Int32
+      return 33
     end
   )";
 
@@ -215,9 +215,8 @@ TEST(ParserTest, ParsesSimpleFunction) {
   auto stmts = cast<BlockStatement>(one->statements.get());
   ASSERT_EQ(stmts->statements.size(), 1);
 
-  auto ret_literal = cast<ReturnStatement>(stmts->statements.at(0).get());
-  auto int_val = cast<IntLiteralExpression>(ret_literal->expr.get());
-  ASSERT_EQ(int_val->value, 1);
+  auto ret_unit = cast<ReturnStatement>(stmts->statements.at(0).get());
+  ASSERT_EQ(ret_unit->expr, nullptr);
 
   auto main = cast<FunctionDeclaration>(nodes.at(1).get());
   ASSERT_EQ(main->name, "main");
@@ -226,8 +225,8 @@ TEST(ParserTest, ParsesSimpleFunction) {
   ASSERT_EQ(main_block->statements.size(), 1);
 
   auto ret_call = cast<ReturnStatement>(main_block->statements.at(0).get());
-  auto func_call = cast<FunctionCallExpression>(ret_call->expr.get());
-  ASSERT_EQ(func_call->name, "ret_one");
+  auto int_lit = cast<IntLiteralExpression>(ret_call->expr.get());
+  ASSERT_EQ(int_lit->value, 33);
 }
 
 using ::testing::AnyOf;
@@ -239,6 +238,18 @@ TEST(ParserTest, ThrowsOnUnclosedParenthesis) {
     PARSE_EXPR(root, "x = 10 * (2 + 3");
   } catch (ParseError& err) {
     EXPECT_THAT(err.what(), HasSubstr("Expected ')'"));
+  }
+}
+
+TEST(ParserTest, ThrowsOnReturnValInUnitFunc) {
+  try {
+    PARSE_FNS(root, R"(
+      func main()
+        return 22
+      end
+    )");
+  } catch (ParseError& err) {
+    EXPECT_THAT(err.what(), HasSubstr("Unexpected statement: IntLiteral"));
   }
 }
 

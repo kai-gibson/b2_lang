@@ -12,7 +12,7 @@ auto parse_functions(const std::string& program, Nodes& nodes) -> void {
 }
 
 auto parse_statements(const std::string& body, Nodes& nodes) -> void {
-  std::string program = "func main() " + body + " return 0 end";
+  std::string program = "func main() -> Int32 " + body + " return 0 end";
 
   auto tokens = Lexer("test.b", program).tokenise();
   auto parser = Parser(tokens);

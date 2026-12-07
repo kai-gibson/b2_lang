@@ -363,3 +363,18 @@ TEST(CodegenTest, SkipsUnreachableInstructions) {
   RUN(output, program);
   ASSERT_EQ(output, 10);
 }
+
+TEST(CodegenTest, ReturnInVoidFunc) {
+  auto program = R"(
+    func test() 
+      return
+    end
+
+    func main() -> Int32
+      return 10
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 10);
+}

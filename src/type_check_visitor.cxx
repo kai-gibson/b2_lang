@@ -247,13 +247,11 @@ void TypeCheckVisitor::visit_statement_return(ReturnStatement* ret) {
   if (current_function == nullptr)
     throw std::runtime_error("Current function is nullptr!");
 
-  if (current_function->resolved_type->return_type ==
+  if (current_function->resolved_type->return_type !=
       context->type_interner.get_unit()) {
-    throw TypeError(ret->source_location,
-                    "Can't return inside a function with no return type");
+    check_expr(ret->expr.get(), current_function->resolved_type->return_type);
   }
 
-  check_expr(ret->expr.get(), current_function->resolved_type->return_type);
   ret->expr_type = current_function->resolved_type->return_type;
 }
 

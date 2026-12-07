@@ -681,24 +681,6 @@ TEST(TypeCheckTest, ThrowsOnValueExprInAssignment) {
   }
 }
 
-TEST(TypeCheckTest, ThrowsOnReturnInUnitFunc) {
-  using ::testing::HasSubstr;
-  using ::testing::Not;
-
-  try {
-    CHECK_FNS(fns, R"(
-      func unit()
-        return 22
-      end
-    )");
-    ASSERT_TRUE(false);
-  } catch (TypeError& e) {
-    ASSERT_THAT(
-        e.what(),
-        HasSubstr("Can't return inside a function with no return type"));
-  }
-}
-
 TEST(TypeCheckTest, ThrowsOnWrongParamType) {
   using ::testing::HasSubstr;
   using ::testing::Not;

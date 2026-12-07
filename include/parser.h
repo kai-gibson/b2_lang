@@ -80,6 +80,7 @@ class Parser {
 
   // vars
   const Tokens& tokens;
+  const FunctionDeclaration* current_function = nullptr;
   std::size_t index = 0;
 };
 
