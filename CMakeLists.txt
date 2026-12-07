@@ -15,15 +15,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(ENABLE_COVERAGE "Enable LLVM coverage" OFF)
 
+set(LLVM_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/llvm-project/build/lib/cmake/llvm")
 find_package(LLVM REQUIRED CONFIG)
 message(STATUS "Found LLVM ${LLVM_PACKAGE_VERSION}")
 
 separate_arguments(LLVM_DEFINITIONS_LIST UNIX_COMMAND "${LLVM_DEFINITIONS}")
 
 llvm_map_components_to_libnames(llvm_libs
-    core executionengine mcjit native x86codegen
+  Core executionengine mcjit native x86codegen
 )
-list(REMOVE_DUPLICATES llvm_libs)
 
 add_library(project_settings INTERFACE)
 
@@ -48,8 +48,7 @@ target_compile_options(project_settings INTERFACE
     -Wno-deprecated-declarations -Wno-unused-parameter
 )
 
-target_link_options(project_settings INTERFACE
-)
+target_link_options(project_settings INTERFACE)
 
 if(ENABLE_COVERAGE)
     target_compile_options(project_settings INTERFACE
@@ -80,13 +79,6 @@ target_link_libraries(b2_lib
 )
 
 add_executable(b2 src/main.cxx)
-
-#if(MSVC)
-#    target_compile_options(b2 PRIVATE $<$<CONFIG:Debug>:/fsanitize=address>)
-#else()
-#    target_compile_options(b2 PRIVATE $<$<CONFIG:Debug>:-fsanitize=address -fno-omit-frame-pointer>)
-#    target_link_options(b2 PRIVATE $<$<CONFIG:Debug>:-fsanitize=address>)
-#endif()
 
 target_link_libraries(b2 PRIVATE
     b2_lib

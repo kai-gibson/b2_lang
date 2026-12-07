@@ -2,25 +2,25 @@
 
 #include "visitor.h"
 
-inline void FloatLiteralExpression::accept(Visitor& v) { v.visit(*this); }
-inline void BinaryExpression::accept(Visitor& v) { v.visit(*this); }
-inline void VariableExpression::accept(Visitor& v) { v.visit(*this); }
-inline void Program::accept(Visitor& v) { v.visit(*this); }
-inline void VariableDeclarationStatement::accept(Visitor& v) { v.visit(*this); }
-inline void VariableAssignmentStatement::accept(Visitor& v) { v.visit(*this); }
-inline void ShowStatement::accept(Visitor& v) { v.visit(*this); }
-inline void FunctionDeclaration::accept(Visitor& v) { v.visit(*this); }
-inline void FunctionCallExpression::accept(Visitor& v) { v.visit(*this); }
-inline void ReturnStatement::accept(Visitor& v) { v.visit(*this); }
-inline void TypeExpression::accept(Visitor& v) { v.visit(*this); }
-inline void IntLiteralExpression::accept(Visitor& v) { v.visit(*this); }
-inline void IfStatement::accept(Visitor& v) { v.visit(*this); }
-inline void BlockStatement::accept(Visitor& v) { v.visit(*this); }
-inline void LoopStatement::accept(Visitor& v) { v.visit(*this); }
-inline void BreakStatement::accept(Visitor& v) { v.visit(*this); }
-inline void CycleStatement::accept(Visitor& v) { v.visit(*this); }
-inline void PointerTypeExpression::accept(Visitor& v) { v.visit(*this); }
-inline void UnaryExpression::accept(Visitor& v) { v.visit(*this); }
-inline void AddressOfExpression::accept(Visitor& v) { v.visit(*this); }
-inline void DereferenceExpression::accept(Visitor& v) { v.visit(*this); }
-inline void FunctionParameterStatement::accept(Visitor& v) { v.visit(*this); }
+void FloatLiteralExpression::accept(Visitor& v) { v.visit(*this); }
+void BinaryExpression::accept(Visitor& v) { v.visit(*this); }
+void VariableExpression::accept(Visitor& v) { v.visit(*this); }
+void Program::accept(Visitor& v) { v.visit(*this); }
+void VariableDeclarationStatement::accept(Visitor& v) { v.visit(*this); }
+void VariableAssignmentStatement::accept(Visitor& v) { v.visit(*this); }
+void ShowStatement::accept(Visitor& v) { v.visit(*this); }
+void FunctionDeclaration::accept(Visitor& v) { v.visit(*this); }
+void FunctionCallExpression::accept(Visitor& v) { v.visit(*this); }
+void ReturnStatement::accept(Visitor& v) { v.visit(*this); }
+void TypeExpression::accept(Visitor& v) { v.visit(*this); }
+void IntLiteralExpression::accept(Visitor& v) { v.visit(*this); }
+void IfStatement::accept(Visitor& v) { v.visit(*this); }
+void BlockStatement::accept(Visitor& v) { v.visit(*this); }
+void LoopStatement::accept(Visitor& v) { v.visit(*this); }
+void BreakStatement::accept(Visitor& v) { v.visit(*this); }
+void CycleStatement::accept(Visitor& v) { v.visit(*this); }
+void PointerTypeExpression::accept(Visitor& v) { v.visit(*this); }
+void UnaryExpression::accept(Visitor& v) { v.visit(*this); }
+void AddressOfExpression::accept(Visitor& v) { v.visit(*this); }
+void DereferenceExpression::accept(Visitor& v) { v.visit(*this); }
+void FunctionParameterStatement::accept(Visitor& v) { v.visit(*this); }
