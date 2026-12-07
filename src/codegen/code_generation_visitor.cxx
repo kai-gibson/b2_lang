@@ -405,12 +405,13 @@ void CodegenVisitor::visit(IfStatement& if_stmt) {
     // if (!llvm_builder->GetInsertBlock()->getTerminator()) {
     //   llvm_builder->CreateBr(if_end);
     // }
-
     llvm_builder->SetInsertPoint(if_else);
-
     emit(*if_stmt.if_else);
-    if (!llvm_builder->GetInsertBlock()->getTerminator()) {
-      llvm_builder->CreateBr(if_end);
+
+    if (llvm_builder->GetInsertBlock() != nullptr) {
+      if (!llvm_builder->GetInsertBlock()->getTerminator()) {
+        llvm_builder->CreateBr(if_end);
+      }
     }
 
     // if if_end isn't referenced, just get rid of it

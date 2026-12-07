@@ -42,9 +42,17 @@ auto run(const std::string& program, int64_t& out_result) -> void {
   ASSERT_NE(engine, nullptr) << "EngineBuilder error: " << error;
 
   auto* func = engine->FindFunctionNamed("main");
-  auto result = engine->runFunction(func, {});
+  engine->finalizeObject();
 
-  out_result = result.IntVal.getSExtValue();
+  auto addr = engine->getFunctionAddress("main");
+
+  // I can't call runFunction without tripping an LLVM bug. Just do it manually
+  // I guess.
+  auto* ret_type = func->getReturnType();
+  ASSERT_EQ(ret_type->getIntegerBitWidth(), 32);
+
+  int32_t result = reinterpret_cast<int32_t (*)()>(addr)();
+  out_result = result;
 }
 
 #define RUN(OUTPUT_NAME, PROGRAM) \
@@ -126,8 +134,6 @@ TEST(CodegenTest, GeneratesElseIfStatement) {
       else
         return 3 
       end
-
-      return 4
     end
   )";
 

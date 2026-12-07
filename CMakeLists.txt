@@ -31,14 +31,18 @@ target_include_directories(project_settings INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-target_include_directories(project_settings SYSTEM INTERFACE
+target_include_directories(project_settings SYSTEM BEFORE INTERFACE
     ${LLVM_INCLUDE_DIRS}
+)
+
+target_include_directories(project_settings SYSTEM INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/external/CLI11/include
     ${CMAKE_CURRENT_SOURCE_DIR}/external/multiprecision/include
     ${CMAKE_CURRENT_SOURCE_DIR}/external/magic_enum/include
 )
 
 target_compile_definitions(project_settings INTERFACE
+    B2_DEPLOYMENT_TARGET="${CMAKE_OSX_DEPLOYMENT_TARGET}"
     ${LLVM_DEFINITIONS_LIST}
     _LIBCPP_ENABLE_CXX17_REMOVED_FEATURES
 )
@@ -48,7 +52,7 @@ target_compile_options(project_settings INTERFACE
     -Wno-deprecated-declarations -Wno-unused-parameter
 )
 
-target_link_options(project_settings INTERFACE)
+target_link_options(project_settings INTERFACE -fuse-ld=lld)
 
 if(ENABLE_COVERAGE)
     target_compile_options(project_settings INTERFACE
@@ -72,6 +76,7 @@ add_library(b2_lib OBJECT
     src/type_example.cxx
     src/operation.cxx
 )
+
 
 target_link_libraries(b2_lib
     PUBLIC ${llvm_libs}

@@ -365,17 +365,17 @@ auto Parser::parse_return_statement() -> std::unique_ptr<ASTNode> {
 }
 
 auto Parser::parse_if_statement() -> std::unique_ptr<ASTNode> {
-  SourceLocation begin;
+  const Token* start_token = nullptr;
+
   if (peek().type == TokenType::If) {
-    begin = consume(TokenType::If).source_location;
+    start_token = &consume(TokenType::If);
   } else if (peek().type == TokenType::ElseIf) {
-    begin = consume(TokenType::ElseIf).source_location;
+    start_token = &consume(TokenType::ElseIf);
   }
 
-  auto if_stmt = std::make_unique<IfStatement>(begin);
+  auto if_stmt = std::make_unique<IfStatement>(start_token->source_location);
 
   if_stmt->condition = parse_expression(0);
-
   if_stmt->if_then = parse_block_statement(IF_TERMINATORS);
 
   if (peek().type == TokenType::ElseIf) {
@@ -385,13 +385,14 @@ auto Parser::parse_if_statement() -> std::unique_ptr<ASTNode> {
     if_stmt->if_else = parse_block_statement({TokenType::End});
   }
 
-  if (peek().type == TokenType::End) {
+  if (start_token->type != TokenType::ElseIf && peek().type == TokenType::End) {
     consume(TokenType::End);
   }
 
   return std::move(if_stmt);
 }
 
+/// Parse statements up to but not including the list of terminators
 auto Parser::parse_block_statement(const std::vector<TokenType>& terminators)
     -> std::unique_ptr<ASTNode> {
   auto block = std::make_unique<BlockStatement>(peek().source_location);
