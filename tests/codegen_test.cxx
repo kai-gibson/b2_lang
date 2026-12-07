@@ -338,3 +338,21 @@ TEST(CodegenTest, MixedTypeArgs) {
   RUN(output, program);
   ASSERT_EQ(output, 64);
 }
+
+TEST(CodegenTest, SkipsUnreachableInstructions) {
+  auto program = R"(
+    func main() -> Int32
+      if not (1 == 2)  
+        return 10
+      else             
+        return 20
+      end
+    
+      x = 12
+      return x
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 10);
+}

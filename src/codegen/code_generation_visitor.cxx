@@ -351,6 +351,12 @@ void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
   }
 
   result = emit(*func_declaration.statements);
+  auto return_type = func_declaration.resolved_type->return_type;
+
+  // void functions don't need a return
+  if (return_type == context->type_interner.get_unit()) {
+    llvm_builder->CreateRetVoid();
+  }
 }
 
 void CodegenVisitor::visit(ReturnStatement& ret) {
@@ -395,10 +401,10 @@ void CodegenVisitor::visit(IfStatement& if_stmt) {
 
     auto if_then_val = emit(*if_stmt.if_then);
 
-    // If there's a return statement in the block, skip br inst
-    if (!llvm_builder->GetInsertBlock()->getTerminator()) {
-      llvm_builder->CreateBr(if_end);
-    }
+    //// If there's a return statement in the block, skip br inst
+    // if (!llvm_builder->GetInsertBlock()->getTerminator()) {
+    //   llvm_builder->CreateBr(if_end);
+    // }
 
     llvm_builder->SetInsertPoint(if_else);
 
@@ -407,7 +413,13 @@ void CodegenVisitor::visit(IfStatement& if_stmt) {
       llvm_builder->CreateBr(if_end);
     }
 
-    llvm_builder->SetInsertPoint(if_end);
+    // if if_end isn't referenced, just get rid of it
+    if (if_end->hasNPredecessors(0)) {
+      if_end->eraseFromParent();
+      llvm_builder->ClearInsertionPoint();
+    } else {
+      llvm_builder->SetInsertPoint(if_end);
+    }
 
     result = if_then_val;
   } else {
@@ -426,7 +438,13 @@ void CodegenVisitor::visit(IfStatement& if_stmt) {
       llvm_builder->CreateBr(if_end);
     }
 
-    llvm_builder->SetInsertPoint(if_end);
+    // if if_end isn't referenced, just get rid of it
+    if (if_end->hasNPredecessors(0)) {
+      if_end->eraseFromParent();
+      llvm_builder->ClearInsertionPoint();
+    } else {
+      llvm_builder->SetInsertPoint(if_end);
+    }
 
     result = if_then_val;
   }
@@ -434,7 +452,9 @@ void CodegenVisitor::visit(IfStatement& if_stmt) {
 
 void CodegenVisitor::visit(BlockStatement& block) {
   for (const auto& stmt : block.statements) {
-    result = emit(*stmt);
+    if (llvm_builder->GetInsertBlock() != nullptr) {
+      result = emit(*stmt);
+    }
   }
 }
 
