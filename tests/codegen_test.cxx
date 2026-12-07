@@ -51,6 +51,7 @@ auto run(const std::string& program, int64_t& out_result) -> void {
   auto* ret_type = func->getReturnType();
   ASSERT_EQ(ret_type->getIntegerBitWidth(), 32);
 
+  // NOLINTNEXTLINE(performance-no-int-to-ptr)
   int32_t result = reinterpret_cast<int32_t (*)()>(addr)();
   out_result = result;
 }
