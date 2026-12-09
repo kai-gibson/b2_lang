@@ -5,7 +5,7 @@
 #include <string>
 
 #include "ast.h"
-#include "type_example.h"
+#include "types.h"
 #include "visitor.h"
 
 /*

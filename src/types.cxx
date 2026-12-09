@@ -1,4 +1,4 @@
-#include "type_example.h"
+#include "types.h"
 
 void hash_combine(size_t& seed, size_t v) {
   seed ^= v + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);

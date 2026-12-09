@@ -3,7 +3,7 @@
 
 #include "ast.h"
 #include "context.h"
-#include "type_example.h"
+#include "types.h"
 
 class VariableScopeStack {
  public:

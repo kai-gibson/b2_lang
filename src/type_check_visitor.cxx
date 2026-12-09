@@ -4,7 +4,7 @@
 
 #include "ast.h"
 #include "compile_error.h"
-#include "type_example.h"
+#include "types.h"
 
 auto is_literal(const Type* type) -> bool {
   switch (type->kind()) {

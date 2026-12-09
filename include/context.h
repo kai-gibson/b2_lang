@@ -6,7 +6,7 @@
 
 #include "ast.h"
 #include "lexer.h"
-#include "type_example.h"
+#include "types.h"
 
 struct Context {
   const std::string& file_name;

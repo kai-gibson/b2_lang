@@ -11,7 +11,7 @@ using magic_enum::enum_name;
 #include "ast.h"
 #include "compile_error.h"
 #include "node.h"
-#include "type_example.h"
+#include "types.h"
 
 TEST(TypeCheckTest, InfersInt32FromLiteralDecl) {
   CHECK_EXPR(root, "x = 12");

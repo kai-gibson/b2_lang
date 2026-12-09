@@ -9,7 +9,7 @@ namespace bmp = boost::multiprecision;
 
 #include "operation.h"
 #include "source_location.h"
-#include "type_example.h"
+#include "types.h"
 
 // forward declaration
 struct Visitor;
