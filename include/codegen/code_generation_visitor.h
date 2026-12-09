@@ -37,6 +37,7 @@ class LoopBlockStack {
 class CodegenVisitor : public Visitor {
  public:
   CodegenVisitor(Context* context);
+  virtual ~CodegenVisitor() = default;
   void visit(BinaryExpression& expr) override;
   void visit(FloatLiteralExpression& expr) override;
   void visit(VariableExpression& expr) override;

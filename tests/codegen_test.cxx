@@ -10,7 +10,7 @@
 #include "parser.h"
 #include "type_check_visitor.h"
 
-auto codegen(const std::string& program) -> CodegenVisitor {
+auto codegen(const std::string& program) -> std::unique_ptr<CodegenVisitor> {
   auto tokens = Lexer("test.b", program).tokenise();
   auto root = Parser(tokens).parse_top_level();
 
@@ -18,10 +18,10 @@ auto codegen(const std::string& program) -> CodegenVisitor {
   auto type_checker = TypeCheckVisitor(&context);
   type_checker.visit_statement_node(root.get());
 
-  CodegenVisitor codegen(&context);
-  root->accept(codegen);
+  auto codegen = std::make_unique<CodegenVisitor>(&context);
+  root->accept(*codegen);
 
-  if (llvm::verifyModule(*codegen.llvm_module, &llvm::errs()))
+  if (llvm::verifyModule(*codegen->llvm_module, &llvm::errs()))
     throw std::runtime_error("LLVM IR errors detected. See output");
 
   return codegen;
@@ -32,10 +32,11 @@ auto run(const std::string& program, int64_t& out_result) -> void {
   llvm::InitializeNativeTargetAsmPrinter();
   llvm::InitializeNativeTargetAsmParser();
 
-  auto gen = codegen(program);
+  std::unique_ptr<CodegenVisitor> gen;
+  ASSERT_NO_THROW(gen = codegen(program));
 
   std::string error;
-  llvm::EngineBuilder builder(std::move(gen.llvm_module));
+  llvm::EngineBuilder builder(std::move(gen->llvm_module));
   builder.setErrorStr(&error);
 
   llvm::ExecutionEngine* engine = builder.create();
@@ -75,7 +76,7 @@ TEST(CodegenTest, GeneratesSimpleFunction) {
   )";
 
   auto gen = codegen(program);
-  auto func = gen.llvm_module->getFunction("main");
+  auto func = gen->llvm_module->getFunction("main");
   ASSERT_TRUE(func->getReturnType()->isIntegerTy(32));
 }
 
@@ -377,4 +378,22 @@ TEST(CodegenTest, ReturnInVoidFunc) {
 
   RUN(output, program);
   ASSERT_EQ(output, 10);
+}
+
+TEST(CodegenTest, BareFunctionCallWorks) {
+  auto program = R"(
+    func square(i: *Int32) 
+      set i.* = i.* * i.*
+    end
+
+    func main() -> Int32
+      value = 16
+      square(&value)
+
+      return value
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 256);
 }
