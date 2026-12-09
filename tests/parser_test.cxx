@@ -529,7 +529,7 @@ TEST(ParserTest, ParsesFuncCallWithArgs) {
 
   ASSERT_EQ(statements->statements.size(), 1);
   auto ret = cast<ReturnStatement>(statements->statements.at(0).get());
-  auto call = cast<FunctionCallExpression>(ret->expr.get());
+  auto call = cast<FunctionCall>(ret->expr.get());
 
   ASSERT_EQ(call->arguments.size(), 2);
 

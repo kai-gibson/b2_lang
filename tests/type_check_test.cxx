@@ -648,7 +648,7 @@ TEST(TypeCheckTest, ChecksFuncArguments) {
   ASSERT_EQ(params[0]->kind(), TypeKind::Int32);
   ASSERT_EQ(params[1]->kind(), TypeKind::Int32);
 
-  auto call_expr = cast<FunctionCallExpression>(
+  auto call_expr = cast<FunctionCall>(
       cast<ReturnStatement>(
           cast<BlockStatement>(
               cast<FunctionDeclaration>(fns.at(1).get())->statements.get())

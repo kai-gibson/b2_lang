@@ -123,7 +123,7 @@ class TypeCheckVisitor {
   void check_expr_type_expr(TypeExpression* node, Type* expected);
   void check_expr_pointer_type_expr(PointerTypeExpression* node,
                                     Type* expected);
-  void check_expr_func_call(FunctionCallExpression* node, Type* expected);
+  void check_expr_func_call(FunctionCall* node, Type* expected);
   void check_expr_var_expr(VariableExpression* node, Type* expected);
   void check_expr_bin_expr(BinaryExpression* node, Type* expected);
   void check_expr_float_literal(FloatLiteralExpression* node, Type* expected);
@@ -135,7 +135,7 @@ class TypeCheckVisitor {
   auto infer_expr_int_literal(IntLiteralExpression* node) -> Type*;
   auto infer_expr_type_expr(TypeExpression* node) -> Type*;
   auto infer_expr_pointer_type_expr(PointerTypeExpression* node) -> Type*;
-  auto infer_expr_func_call(FunctionCallExpression* node) -> Type*;
+  auto infer_expr_func_call(FunctionCall* node) -> Type*;
   auto infer_expr_var_expr(VariableExpression* node) -> Type*;
   auto infer_expr_bin_expr(BinaryExpression* node) -> Type*;
   auto infer_expr_float_literal(FloatLiteralExpression* node) -> Type*;
@@ -146,7 +146,7 @@ class TypeCheckVisitor {
   auto block_statement(std::vector<std::unique_ptr<ASTNode>>& statements)
       -> void;
 
-  void check_func_args(FunctionCallExpression* call, FunctionType* target_func);
+  void check_func_args(FunctionCall* call, FunctionType* target_func);
 
   /// Always resolves to non-literal concrete type
   /// by defaulting literals and pushing them back down.

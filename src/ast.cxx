@@ -10,7 +10,7 @@ void VariableDeclarationStatement::accept(Visitor& v) { v.visit(*this); }
 void VariableAssignmentStatement::accept(Visitor& v) { v.visit(*this); }
 void ShowStatement::accept(Visitor& v) { v.visit(*this); }
 void FunctionDeclaration::accept(Visitor& v) { v.visit(*this); }
-void FunctionCallExpression::accept(Visitor& v) { v.visit(*this); }
+void FunctionCall::accept(Visitor& v) { v.visit(*this); }
 void ReturnStatement::accept(Visitor& v) { v.visit(*this); }
 void TypeExpression::accept(Visitor& v) { v.visit(*this); }
 void IntLiteralExpression::accept(Visitor& v) { v.visit(*this); }

@@ -46,7 +46,7 @@ class CodegenVisitor : public Visitor {
   void visit(VariableAssignmentStatement& stmt) override;
   void visit(ShowStatement& stmt) override;
   void visit(FunctionDeclaration& stmt) override;
-  void visit(FunctionCallExpression& stmt) override;
+  void visit(FunctionCall& stmt) override;
   void visit(ReturnStatement& stmt) override;
   void visit(TypeExpression& stmt) override;
   void visit(IntLiteralExpression& stmt) override;

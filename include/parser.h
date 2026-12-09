@@ -45,13 +45,15 @@ class Parser {
   auto parse_paren_expression() -> std::unique_ptr<ASTNode>;
   auto parse_float_expression() -> std::unique_ptr<ASTNode>;
   auto parse_identifier_expression() -> std::unique_ptr<ASTNode>;
+  auto parse_function_call_expression(Token& name) -> std::unique_ptr<ASTNode>;
+  auto parse_identifier_statement() -> std::unique_ptr<ASTNode>;
   auto parse_binary_expression(std::unique_ptr<ASTNode> lhs,
                                int32_t min_precedence)
       -> std::unique_ptr<ASTNode>;
 
   auto parse_expression(int32_t binding_power_min) -> std::unique_ptr<ASTNode>;
   auto parse_statement() -> std::unique_ptr<ASTNode>;
-  auto parse_variable_declaration() -> std::unique_ptr<ASTNode>;
+  auto parse_variable_declaration(Token& name) -> std::unique_ptr<ASTNode>;
   auto parse_variable_assignment() -> std::unique_ptr<ASTNode>;
   auto parse_show_statement() -> std::unique_ptr<ASTNode>;
   auto parse_function_declaration() -> std::unique_ptr<ASTNode>;

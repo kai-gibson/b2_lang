@@ -22,7 +22,7 @@ enum class NodeKind : uint8_t {
   VariableDeclarationStatement,
   ShowStatement,
   FunctionDeclaration,
-  FunctionCallExpression,
+  FunctionCall,
   Program,
   ReturnStatement,
   TypeExpression,
@@ -184,14 +184,15 @@ struct FunctionParameterStatement : public ASTNode {
   void accept(Visitor& v) override;
 };
 
-struct FunctionCallExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::FunctionCallExpression;
+struct FunctionCall : public ASTNode {
+  static constexpr NodeKind KIND = NodeKind::FunctionCall;
 
-  FunctionCallExpression(std::string name, SourceLocation source_location)
+  FunctionCall(std::string name, SourceLocation source_location)
       : ASTNode(source_location, KIND), name(std::move(name)) {}
 
   std::string name;
   std::vector<std::unique_ptr<ASTNode>> arguments;
+  bool statement = false;
   void accept(Visitor& v) override;
 };
 

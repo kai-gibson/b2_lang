@@ -102,26 +102,33 @@ auto Parser::parse_paren_expression() -> std::unique_ptr<ASTNode> {
   return expr;
 }
 
+auto Parser::parse_function_call_expression(Token& name)
+    -> std::unique_ptr<ASTNode> {
+  consume(TokenType::LParen);
+
+  auto call =
+      std::make_unique<FunctionCall>(name.value, peek().source_location);
+
+  while (peek().type != TokenType::RParen) {
+    call->arguments.push_back(parse_expression(0));
+    if (peek().type != TokenType::RParen) consume(TokenType::Comma);
+  }
+
+  consume(TokenType::RParen);
+  return call;
+}
+
 auto Parser::parse_identifier_expression() -> std::unique_ptr<ASTNode> {
-  std::string name = peek().value;
+  auto name = peek();
   advance();
 
   // Function call expression
   if (peek().type == TokenType::LParen) {
-    advance();
-    auto call =
-        std::make_unique<FunctionCallExpression>(name, peek().source_location);
-
-    while (peek().type != TokenType::RParen) {
-      call->arguments.push_back(parse_expression(0));
-      if (peek().type != TokenType::RParen) consume(TokenType::Comma);
-    }
-
-    consume(TokenType::RParen);
-    return call;
+    return parse_function_call_expression(name);
   }
 
-  return std::make_unique<VariableExpression>(name, peek().source_location);
+  return std::make_unique<VariableExpression>(name.value,
+                                              peek().source_location);
 }
 
 auto Parser::parse_primary_expression() -> std::unique_ptr<ASTNode> {
@@ -250,10 +257,8 @@ auto Parser::parse_pointer_type_expression() -> std::unique_ptr<ASTNode> {
   return std::move(pointer_type);
 }
 
-auto Parser::parse_variable_declaration() -> std::unique_ptr<ASTNode> {
-  auto name = peek();
-  advance();
-
+auto Parser::parse_variable_declaration(Token& name)
+    -> std::unique_ptr<ASTNode> {
   std::unique_ptr<ASTNode> type_identifier = nullptr;
   // explicitly typed variable
   if (peek().type == TokenType::Colon) {
@@ -286,10 +291,26 @@ auto Parser::parse_show_statement() -> std::unique_ptr<ASTNode> {
                                          show.source_location);
 }
 
+auto Parser::parse_identifier_statement() -> std::unique_ptr<ASTNode> {
+  auto name = peek();
+  advance();
+
+  if (peek().type == TokenType::LParen) {
+    return parse_function_call_expression(name);
+  } else if (peek().type == TokenType::Assignment ||
+             peek().type == TokenType::Colon) {
+    return parse_variable_declaration(name);
+  } else {
+    throw ParseError(peek().source_location,
+                     "Unexpected token {} following identifier {}", peek().type,
+                     name.value);
+  }
+}
+
 auto Parser::parse_statement() -> std::unique_ptr<ASTNode> {
   switch (peek().type) {
     case TokenType::Identifier:
-      return parse_variable_declaration();
+      return parse_identifier_statement();
     case TokenType::Set:
       return parse_variable_assignment();
     case TokenType::Show:

@@ -25,7 +25,7 @@ struct IntLiteralExpression {
 //   auto visit(VariableDeclarationStatement* node) -> void {}
 //   auto visit(ShowStatement* node) -> void {}
 //   auto visit(FunctionDeclaration* node) -> void {}
-//   auto visit(FunctionCallExpression* node) -> void {}
+//   auto visit(FunctionCall* node) -> void {}
 //   auto visit(Program* node) -> void {}
 //   auto visit(ReturnStatement* node) -> void {}
 //   auto visit(TypeExpression* node) -> void {}
@@ -55,8 +55,8 @@ struct IntLiteralExpression {
 //       case NodeKind::FunctionDeclaration:
 //         visit(static_cast<FunctionDeclaration*>(node.get()));
 //         break;
-//       case NodeKind::FunctionCallExpression:
-//         visit(static_cast<FunctionCallExpression*>(node.get()));
+//       case NodeKind::FunctionCall:
+//         visit(static_cast<FunctionCall*>(node.get()));
 //         break;
 //       case NodeKind::Program:
 //         visit(static_cast<Program*>(node.get()));

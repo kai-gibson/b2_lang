@@ -294,10 +294,14 @@ void TypeCheckVisitor::visit_statement_node(ASTNode* node) {
     case NodeKind::FunctionParameterStatement:
       visit_statement_param(cast<FunctionParameterStatement>(node));
       break;
+    case NodeKind::FunctionCall: {
+      check_expr_func_call(cast<FunctionCall>(node),
+                           context->type_interner.get_unit());
+      break;
+    }
     case NodeKind::FloatLiteralExpression:
     case NodeKind::BinaryExpression:
     case NodeKind::VariableExpression:
-    case NodeKind::FunctionCallExpression:
     case NodeKind::TypeExpression:
     case NodeKind::PointerTypeExpression:
     case NodeKind::IntLiteralExpression:
@@ -342,7 +346,7 @@ void TypeCheckVisitor::check_expr_pointer_type_expr(PointerTypeExpression* node,
                   expected->kind());
 }
 
-void TypeCheckVisitor::check_func_args(FunctionCallExpression* call,
+void TypeCheckVisitor::check_func_args(FunctionCall* call,
                                        FunctionType* target_func) {
   if (call->arguments.size() != target_func->parameters.size()) {
     throw TypeError(
@@ -356,7 +360,7 @@ void TypeCheckVisitor::check_func_args(FunctionCallExpression* call,
   }
 }
 
-void TypeCheckVisitor::check_expr_func_call(FunctionCallExpression* node,
+void TypeCheckVisitor::check_expr_func_call(FunctionCall* node,
                                             Type* expected) {
   auto it = function_map.find(node->name);
   if (it == function_map.end()) {
@@ -507,8 +511,8 @@ void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
     case NodeKind::PointerTypeExpression:
       check_expr_pointer_type_expr(cast<PointerTypeExpression>(node), expected);
       break;
-    case NodeKind::FunctionCallExpression:
-      check_expr_func_call(cast<FunctionCallExpression>(node), expected);
+    case NodeKind::FunctionCall:
+      check_expr_func_call(cast<FunctionCall>(node), expected);
       break;
     case NodeKind::VariableExpression:
       check_expr_var_expr(cast<VariableExpression>(node), expected);
@@ -570,8 +574,7 @@ auto TypeCheckVisitor::infer_expr_pointer_type_expr(PointerTypeExpression* node)
   return pointer_type;
 }
 
-auto TypeCheckVisitor::infer_expr_func_call(FunctionCallExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr_func_call(FunctionCall* node) -> Type* {
   auto it = function_map.find(node->name);
   if (it == function_map.end()) {
     throw TypeError(node->source_location, "Call to undefined function \"{}\"",
@@ -733,8 +736,8 @@ auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
       return infer_expr_type_expr(cast<TypeExpression>(node));
     case NodeKind::PointerTypeExpression:
       return infer_expr_pointer_type_expr(cast<PointerTypeExpression>(node));
-    case NodeKind::FunctionCallExpression:
-      return infer_expr_func_call(cast<FunctionCallExpression>(node));
+    case NodeKind::FunctionCall:
+      return infer_expr_func_call(cast<FunctionCall>(node));
     case NodeKind::VariableExpression:
       return infer_expr_var_expr(cast<VariableExpression>(node));
     case NodeKind::BinaryExpression:

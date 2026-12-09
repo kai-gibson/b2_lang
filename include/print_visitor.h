@@ -140,7 +140,7 @@ struct PrintVisitor : public Visitor {
     func.statements->accept(*this);
   }
 
-  void visit(FunctionCallExpression& call) override {
+  void visit(FunctionCall& call) override {
     auto print_node = printer.add_node("FunctionCall");
     printer.add_string_value(call.name);
 

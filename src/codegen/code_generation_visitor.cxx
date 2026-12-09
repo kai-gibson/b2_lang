@@ -375,7 +375,7 @@ void CodegenVisitor::visit(ReturnStatement& ret) {
 void CodegenVisitor::visit(TypeExpression& ret) { (void)ret; }
 void CodegenVisitor::visit(PointerTypeExpression& ret) { (void)ret; }
 
-void CodegenVisitor::visit(FunctionCallExpression& funccall) {
+void CodegenVisitor::visit(FunctionCall& funccall) {
   auto* fn = llvm_module->getFunction(funccall.name);
   if (!fn) {
     throw CodegenError(funccall.source_location, "Function {} does not exist",
