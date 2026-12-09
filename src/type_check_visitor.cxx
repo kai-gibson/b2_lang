@@ -32,7 +32,7 @@ auto is_integer(const Type* type) -> bool {
   }
 }
 
-auto int_is_in_range(mp::int128_t& value, Type* expected) -> bool {
+auto int_is_in_range(bmp::int128_t& value, Type* expected) -> bool {
   switch (expected->kind()) {
     case TypeKind::Int8:
       return value >= INT8_MIN && value <= INT8_MAX;

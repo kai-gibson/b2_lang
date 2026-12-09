@@ -4,7 +4,7 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-set(CMAKE_OSX_DEPLOYMENT_TARGET "14.7" CACHE STRING "Minimum OS X version" FORCE)
+set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0.0" CACHE STRING "Minimum OS X version" FORCE)
 
 project(LearningLLVM VERSION 1.0.0 LANGUAGES CXX C)
 

@@ -2,7 +2,7 @@
 
 #include <boost/multiprecision/cpp_int.hpp>
 using namespace boost::multiprecision::literals;
-namespace mp = boost::multiprecision;
+namespace bmp = boost::multiprecision;
 #include <gmock/gmock.h>
 
 #include <magic_enum/magic_enum.hpp>
