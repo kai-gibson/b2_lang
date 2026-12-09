@@ -397,3 +397,51 @@ TEST(CodegenTest, BareFunctionCallWorks) {
   RUN(output, program);
   ASSERT_EQ(output, 256);
 }
+
+struct AssignByType {
+  std::string name;
+  const std::string input;
+  const std::string output;
+
+  friend void PrintTo(const AssignByType& assign, std::ostream* os) {
+    *os << std::format(R"(("{}", "{}"))", assign.input, assign.output);
+  }
+};
+
+class AssignByTypeParamTest : public testing::TestWithParam<AssignByType> {};
+
+// printf just prints 0 for this... I need to fpext it to a double first
+// AssignByType{"Float32Assign", "Float32 = 2.22", "2.22\n"},
+
+INSTANTIATE_TEST_SUITE_P(
+    AssignBy, AssignByTypeParamTest,
+    testing::Values(AssignByType{"Int8Assign", "Int8 = 9", "9\n"},
+                    AssignByType{"Int16Assign", "Int16 = 9", "9\n"},
+                    AssignByType{"Int32Assign", "Int32 = 9", "9\n"},
+                    AssignByType{"Int64Assign", "Int64 = 9", "9\n"},
+                    AssignByType{"UInt8Assign", "UInt8 = 9", "9\n"},
+                    AssignByType{"UInt16Assign", "UInt16 = 9", "9\n"},
+                    AssignByType{"UInt32Assign", "UInt32 = 9", "9\n"},
+                    AssignByType{"UInt64Assign", "UInt64 = 9", "9\n"},
+                    AssignByType{"Float64Assign", "Float64 = 2.222222",
+                                 "2.222222\n"},
+                    AssignByType{"BoolAssign", "Bool = 1 == 1", "1\n"}),
+    ([](const testing::TestParamInfo<AssignByType>& info) -> std::string {
+      return info.param.name;
+    }));
+
+TEST_P(AssignByTypeParamTest, ProducesExpectedValue) {
+  constexpr auto format_str = R"(
+    func main() -> Int32
+      x: {}
+      show x
+      return 0
+    end
+  )";
+
+  auto program = std::format(format_str, GetParam().input);
+  RUN_OUTPUT(output, str_output, program);
+
+  ASSERT_EQ(GetParam().output, str_output);
+  ASSERT_EQ(output, 0);
+}

@@ -1,11 +1,7 @@
-func cubed(i: *Int32)
-  set i.* = i.* * i.* * i.*
-end
 
 func main() -> Int32
-  x = 3
-  cubed(&x)
-
+  x: Float32 = 2.22
   show x
-  return 10
+
+  return 0
 end

@@ -179,14 +179,30 @@ void CodegenVisitor::visit(BinaryExpression& expr) {
 }
 
 void CodegenVisitor::visit(FloatLiteralExpression& expr) {
-  result = llvm::ConstantFP::get(*llvm_context, llvm::APFloat(expr.value));
+  if (expr.resolved_type->kind() == TypeKind::Float64) {
+    result = llvm::ConstantFP::get(*llvm_context, llvm::APFloat(expr.value));
+  } else {
+    result = llvm::ConstantFP::get(
+        *llvm_context, llvm::APFloat(static_cast<float>(expr.value)));
+  }
 }
 
 void CodegenVisitor::visit(IntLiteralExpression& expr) {
   if (is_float(expr.resolved_type)) {
-    result = llvm::ConstantFP::get(
-        *llvm_context, llvm::APFloat(expr.value.convert_to<double>()));
-    return;
+    switch (expr.resolved_type->kind()) {
+      case TypeKind::Float32: {
+        result = llvm::ConstantFP::get(
+            *llvm_context, llvm::APFloat(expr.value.convert_to<float>()));
+        return;
+      }
+      case TypeKind::Float64: {
+        result = llvm::ConstantFP::get(
+            *llvm_context, llvm::APFloat(expr.value.convert_to<double>()));
+        return;
+      }
+      default:
+        throw CodegenError(expr.source_location, "is_float is busted");
+    }
   }
 
   int32_t num_bits{};
