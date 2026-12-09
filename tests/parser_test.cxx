@@ -538,3 +538,58 @@ TEST(ParserTest, ParsesFuncCallWithArgs) {
   ASSERT_EQ(a->value, 1);
   ASSERT_EQ(b->value, 2);
 }
+
+TEST(ParserTest, ParsesUnitFuncCall) {
+  PARSE_FNS(fns, R"(
+    func change(i: *Int32)
+      set i.* = 10
+    end
+
+    func main() -> Int32
+      x = 8
+      change(&x)
+
+      return 0
+    end
+  )");
+
+  ASSERT_EQ(fns.size(), 2);
+  auto change = cast<FunctionDeclaration>(fns.at(0).get());
+  auto statements = cast<BlockStatement>(change->statements.get());
+  ASSERT_EQ(statements->statements.size(), 1);
+
+  auto assign =
+      cast<VariableAssignmentStatement>(statements->statements.at(0).get());
+
+  auto place_expr = cast<DereferenceExpression>(assign->place_expr.get());
+  auto pointer = cast<VariableExpression>(place_expr->pointer.get());
+  ASSERT_EQ(pointer->name, "i");
+
+  auto lit = cast<IntLiteralExpression>(assign->value_expr.get());
+  ASSERT_EQ(lit->value, 10);
+
+  auto main = cast<FunctionDeclaration>(fns.at(1).get());
+  auto main_stmts = cast<BlockStatement>(main->statements.get());
+  ASSERT_EQ(main_stmts->statements.size(), 3);
+
+  auto x_decl =
+      cast<VariableDeclarationStatement>(main_stmts->statements.at(0).get());
+  ASSERT_EQ(x_decl->name, "x");
+
+  auto x_lit = cast<IntLiteralExpression>(x_decl->value.get());
+  ASSERT_EQ(x_lit->value, 8);
+
+  auto change_call = cast<FunctionCall>(main_stmts->statements.at(1).get());
+  ASSERT_EQ(change_call->name, "change");
+
+  ASSERT_EQ(change_call->arguments.size(), 1);
+
+  auto arg = cast<AddressOfExpression>(change_call->arguments.at(0).get());
+  auto arg_ref = cast<VariableExpression>(arg->place_expr.get());
+
+  ASSERT_EQ(arg_ref->name, "x");
+
+  auto ret = cast<ReturnStatement>(main_stmts->statements.at(2).get());
+  auto zero = cast<IntLiteralExpression>(ret->expr.get());
+  ASSERT_EQ(zero->value, 0);
+}
