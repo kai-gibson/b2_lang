@@ -1,7 +1,6 @@
 build/
 .cache/clangd/index
 debug
-.vscode
 examples/*.ll
 tests/Testing/Temporary
 src/codegen/default.profraw

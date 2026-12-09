@@ -1,0 +1,23 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug example program",
+            "type": "codelldb",
+            "request": "launch",
+            "preLaunchTask": "make debug_build",
+            "program": "${workspaceFolder}/debug/b2",
+            "args": ["${workspaceFolder}/examples/test.b"],
+            "cwd": "${workspaceFolder}",
+        },
+        {
+            "name": "Debug tests",
+            "type": "codelldb",
+            "request": "launch",
+            "preLaunchTask": "make debug_build",
+            "program": "${workspaceFolder}/debug/tests/run_tests",
+            "args": ["--gtest_filter=${test}"],
+            "cwd": "${workspaceFolder}",
+        }
+    ]
+}
