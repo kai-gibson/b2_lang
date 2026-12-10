@@ -593,3 +593,22 @@ TEST(ParserTest, ParsesUnitFuncCall) {
   auto zero = cast<IntLiteralExpression>(ret->expr.get());
   ASSERT_EQ(zero->value, 0);
 }
+
+TEST(ParserTest, ParsesArrayTypeExpr) {
+  PARSE_FNS(fns, R"(
+    func arr() -> [3]Float64 end
+
+    func main() -> Int32
+    end
+  )");
+
+  ASSERT_EQ(fns.size(), 2);
+  auto arr_fn = cast<FunctionDeclaration>(fns.at(0).get());
+
+  auto ret_type = cast<ArrayTypeExpression>(arr_fn->return_type.get());
+  auto int_lit = cast<IntLiteralExpression>(ret_type->size.get());
+  ASSERT_EQ(int_lit->value, 3);
+
+  auto base_type = cast<TypeExpression>(ret_type->base_type.get());
+  ASSERT_EQ(base_type->name, "Float64");
+}

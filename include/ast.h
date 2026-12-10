@@ -27,6 +27,7 @@ enum class NodeKind : uint8_t {
   ReturnStatement,
   TypeExpression,
   PointerTypeExpression,
+  ArrayTypeExpression,
   IntLiteralExpression,
   IfStatement,
   BlockStatement,
@@ -231,6 +232,21 @@ struct PointerTypeExpression : public ASTNode {
   PointerTypeExpression(SourceLocation source_location)
       : ASTNode(source_location, KIND) {}
 
+  std::unique_ptr<ASTNode> base_type;
+  void accept(Visitor& v) override;
+};
+
+struct ArrayTypeExpression : public ASTNode {
+  static constexpr NodeKind KIND = NodeKind::ArrayTypeExpression;
+
+  ArrayTypeExpression(SourceLocation source_location,
+                      std::unique_ptr<ASTNode> size,
+                      std::unique_ptr<ASTNode> base_type)
+      : ASTNode(source_location, KIND),
+        size(std::move(size)),
+        base_type(std::move(base_type)) {}
+
+  std::unique_ptr<ASTNode> size;
   std::unique_ptr<ASTNode> base_type;
   void accept(Visitor& v) override;
 };

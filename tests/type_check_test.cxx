@@ -585,6 +585,23 @@ TEST(TypeCheckTest, InfersInt32FromDeref) {
   ASSERT_EQ(deref->resolved_type->kind(), TypeKind::Int32);
 }
 
+TEST(TypeCheckTest, CreatesArrayType) {
+  CHECK_FNS(fns, R"(
+    func arr() -> [3]Float64 end
+    func main() -> Int32 return 0 end
+  )");
+
+  ASSERT_EQ(fns.size(), 2);
+
+  auto arr_fn = cast<FunctionDeclaration>(fns.at(0).get());
+  auto func_type = arr_fn->resolved_type;
+  auto ret_type = func_type->return_type;
+
+  auto arr_type = cast<ArrayType>(ret_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Float64);
+}
+
 TEST(TypeCheckTest, ChecksInt32FromDeref) {
   CHECK_STMTS(stmts, R"(
     x = 10

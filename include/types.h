@@ -30,6 +30,7 @@ enum class TypeKind : uint8_t {
   Pointer,
   Unit,
   Function,
+  Array,
 };
 
 enum class TypeFlag : uint8_t {
@@ -39,6 +40,7 @@ enum class TypeFlag : uint8_t {
   Ptr,
   Bool,
   String,
+  Array,
 };
 
 constexpr auto PRIMITIVE_TYPES = to_static_map<std::string_view, TypeKind>({
@@ -110,6 +112,26 @@ struct PointerType : public Type {
   }
   [[nodiscard]] auto equals_fields(const Type& other) const -> bool override {
     return base == static_cast<const PointerType&>(other).base;
+  }
+};
+
+struct ArrayType : public Type {
+  static constexpr TypeKind KIND = TypeKind::Array;
+  ArrayType(int64_t size, Type* base) : Type(KIND), size(size), base(base) {}
+
+  int64_t size;
+  Type* base;
+
+ protected:
+  [[nodiscard]] auto hash_fields() const -> size_t override {
+    auto seed = std::hash<const Type*>{}(base);
+    hash_combine(seed, std::hash<int64_t>{}(size));
+    return seed;
+  }
+
+  [[nodiscard]] auto equals_fields(const Type& other) const -> bool override {
+    auto other_arr = static_cast<const ArrayType&>(other);
+    return base == other_arr.base && size == other_arr.size;
   }
 };
 
@@ -298,6 +320,7 @@ class TypeInterner {
   auto get_unit() -> Type*;
   auto get_function(Type* return_type, std::span<Type*> params)
       -> FunctionType*;
+  auto get_array(int64_t size, Type* base) -> Type*;
 };
 
 // helpers

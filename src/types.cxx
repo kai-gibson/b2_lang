@@ -86,6 +86,10 @@ auto TypeInterner::get_function(Type* return_type, std::span<Type*> params)
   return get<FunctionType>(return_type, params);
 }
 
+auto TypeInterner::get_array(int64_t size, Type* base) -> Type* {
+  return get<ArrayType>(size, base);
+}
+
 auto binary_op_rule(BinaryOperation op) -> BinaryOpRule {
   switch (op) {
     case BinaryOperation::Add:
@@ -150,6 +154,9 @@ auto Type::flags() const -> bitset<TypeFlag> {
 
     case TypeKind::Pointer:
       return {TypeFlag::Ptr};
+
+    case TypeKind::Array:
+      return {TypeFlag::Array};
 
     case TypeKind::String:
     case TypeKind::Unit:

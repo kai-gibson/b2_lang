@@ -194,7 +194,8 @@ auto Lexer::parse_symbol() -> Token {
         advance();
         return {TokenType::DotStar, ".*", token_location};
       } else {
-        throw LexerError(token_location, "Error: dot not implemented yet");
+        advance();
+        return {TokenType::Dot, ".", token_location};
       }
     }
     default:

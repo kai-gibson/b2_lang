@@ -87,6 +87,12 @@ auto CodegenVisitor::get_llvm_type(SourceLocation source_location, Type* type)
           get_llvm_type(source_location, func->return_type), params, false);
     }
 
+    case TypeKind::Array: {
+      auto arr = cast<ArrayType>(type);
+      return llvm::ArrayType::get(get_llvm_type(source_location, arr->base),
+                                  arr->size);
+    }
+
     case TypeKind::String:
       throw CodegenError(source_location,
                          "LLVMTYPE Datatype {} not implemented", type->kind());
@@ -390,6 +396,7 @@ void CodegenVisitor::visit(ReturnStatement& ret) {
 
 void CodegenVisitor::visit(TypeExpression& ret) { (void)ret; }
 void CodegenVisitor::visit(PointerTypeExpression& ret) { (void)ret; }
+void CodegenVisitor::visit(ArrayTypeExpression& arr) { (void)arr; }
 
 void CodegenVisitor::visit(FunctionCall& funccall) {
   auto* fn = llvm_module->getFunction(funccall.name);

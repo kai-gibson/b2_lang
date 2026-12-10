@@ -207,6 +207,12 @@ struct PrintVisitor : public Visitor {
     ptr.base_type->accept(*this);
   }
 
+  void visit(ArrayTypeExpression& arr) override {
+    auto node = printer.add_node(arr.kind());
+    arr.size->accept(*this);
+    arr.base_type->accept(*this);
+  }
+
   void visit(UnaryExpression& unary_expr) override {
     auto node = printer.add_node("UnaryExpression");
     printer.add_value(unary_expr.op);

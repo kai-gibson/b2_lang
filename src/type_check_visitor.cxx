@@ -308,6 +308,7 @@ void TypeCheckVisitor::visit_statement_node(ASTNode* node) {
     case NodeKind::UnaryExpression:
     case NodeKind::AddressOfExpression:
     case NodeKind::DereferenceExpression:
+    case NodeKind::ArrayTypeExpression:
       throw TypeError(
           node->source_location,
           "visit_statement_node should never visit an expression node");
@@ -500,6 +501,13 @@ void TypeCheckVisitor::check_deref_expr(DereferenceExpression* node,
   node->resolved_type = expected;
 }
 
+void TypeCheckVisitor::check_array_type_expr(ArrayTypeExpression* node,
+                                             Type* expected) {
+  throw TypeError(node->source_location,
+                  "Attempt to check {} expression against type {}",
+                  node->kind(), expected->kind());
+}
+
 void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
@@ -531,6 +539,9 @@ void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
       break;
     case NodeKind::DereferenceExpression:
       check_deref_expr(cast<DereferenceExpression>(node), expected);
+      break;
+    case NodeKind::ArrayTypeExpression:
+      check_array_type_expr(cast<ArrayTypeExpression>(node), expected);
       break;
 
     case NodeKind::CycleStatement:
@@ -572,6 +583,17 @@ auto TypeCheckVisitor::infer_expr_pointer_type_expr(PointerTypeExpression* node)
   auto pointer_type = context->type_interner.get_pointer(base);
 
   return pointer_type;
+}
+
+auto TypeCheckVisitor::infer_array_type_expr(ArrayTypeExpression* node)
+    -> Type* {
+  auto base = infer_expr(node->base_type.get());
+
+  check_expr(node->size.get(), context->type_interner.get_int64());
+  auto size = cast<IntLiteralExpression>(node->size.get());
+
+  return context->type_interner.get_array(size->value.convert_to<int64_t>(),
+                                          base);
 }
 
 auto TypeCheckVisitor::infer_expr_func_call(FunctionCall* node) -> Type* {
@@ -750,6 +772,8 @@ auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
       return infer_address_of_expr(cast<AddressOfExpression>(node));
     case NodeKind::DereferenceExpression:
       return infer_deref_expr(cast<DereferenceExpression>(node));
+    case NodeKind::ArrayTypeExpression:
+      return infer_array_type_expr(cast<ArrayTypeExpression>(node));
 
     case NodeKind::CycleStatement:
     case NodeKind::BreakStatement:

@@ -27,6 +27,7 @@ enum class TokenType : int8_t {
   LSquareBracket,
   RSquareBracket,
   DotStar,
+  Dot,
   Ampersand,
   Comma,
   SingleArrow,

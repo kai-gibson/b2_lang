@@ -232,6 +232,8 @@ auto Parser::parse_type_expression() -> std::unique_ptr<ASTNode> {
       return parse_pointer_type_expression();
     case TokenType::Identifier:
       return parse_identifier_type_expression();
+    case TokenType::LSquareBracket:
+      return parse_array_type_expression();
     default:
       throw ParseError(token.source_location, "Invalid type expression {}",
                        token.value);
@@ -255,6 +257,19 @@ auto Parser::parse_pointer_type_expression() -> std::unique_ptr<ASTNode> {
 
   pointer_type->base_type = parse_type_expression();
   return std::move(pointer_type);
+}
+
+auto Parser::parse_array_type_expression() -> std::unique_ptr<ASTNode> {
+  auto location_start = consume(TokenType::LSquareBracket);
+
+  auto array_size = parse_int_expression();
+  consume(TokenType::RSquareBracket);
+
+  auto base_type = parse_type_expression();
+
+  return std::make_unique<ArrayTypeExpression>(location_start.source_location,
+                                               std::move(array_size),
+                                               std::move(base_type));
 }
 
 auto Parser::parse_variable_declaration(Token& name)
