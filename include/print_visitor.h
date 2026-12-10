@@ -238,6 +238,13 @@ struct PrintVisitor : public Visitor {
 
     if (param.type_identifier != nullptr) param.type_identifier->accept(*this);
   }
+
+  void visit(ArrayLiteralExpression& array) override {
+    auto node = printer.add_node(array.kind());
+    for (const auto& element : array.elements) {
+      element->accept(*this);
+    }
+  }
 };
 
 #endif  // PRINT_VISITOR_H

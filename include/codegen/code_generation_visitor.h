@@ -61,6 +61,7 @@ class CodegenVisitor : public Visitor {
   void visit(DereferenceExpression& addr) override;
   void visit(FunctionParameterStatement& param) override;
   void visit(ArrayTypeExpression& arr) override;
+  void visit(ArrayLiteralExpression& array) override;
 
   auto emit_address(ASTNode* addr) -> llvm::Value*;
 

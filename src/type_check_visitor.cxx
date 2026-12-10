@@ -309,6 +309,7 @@ void TypeCheckVisitor::visit_statement_node(ASTNode* node) {
     case NodeKind::AddressOfExpression:
     case NodeKind::DereferenceExpression:
     case NodeKind::ArrayTypeExpression:
+    case NodeKind::ArrayLiteralExpression:
       throw TypeError(
           node->source_location,
           "visit_statement_node should never visit an expression node");
@@ -544,6 +545,10 @@ void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
       check_array_type_expr(cast<ArrayTypeExpression>(node), expected);
       break;
 
+    case NodeKind::ArrayLiteralExpression:
+      throw std::runtime_error("not implemented");
+      break;
+
     case NodeKind::CycleStatement:
     case NodeKind::BreakStatement:
     case NodeKind::LoopStatement:
@@ -774,6 +779,8 @@ auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
       return infer_deref_expr(cast<DereferenceExpression>(node));
     case NodeKind::ArrayTypeExpression:
       return infer_array_type_expr(cast<ArrayTypeExpression>(node));
+    case NodeKind::ArrayLiteralExpression:
+      throw std::runtime_error("not implemented");
 
     case NodeKind::CycleStatement:
     case NodeKind::BreakStatement:

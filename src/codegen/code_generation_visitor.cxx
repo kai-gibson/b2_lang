@@ -540,6 +540,10 @@ void CodegenVisitor::visit(DereferenceExpression& deref) {
   result = llvm_builder->CreateLoad(type, emit_address(&deref));
 }
 
+void CodegenVisitor::visit(ArrayLiteralExpression& array) {
+  throw std::runtime_error("Not implemented");
+}
+
 void CodegenVisitor::visit(FunctionParameterStatement& param) {
   auto* exists = named_values[param.name];
   if (exists) {

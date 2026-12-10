@@ -25,3 +25,4 @@ void AddressOfExpression::accept(Visitor& v) { v.visit(*this); }
 void DereferenceExpression::accept(Visitor& v) { v.visit(*this); }
 void FunctionParameterStatement::accept(Visitor& v) { v.visit(*this); }
 void ArrayTypeExpression::accept(Visitor& v) { v.visit(*this); }
+void ArrayLiteralExpression::accept(Visitor& v) { v.visit(*this); }

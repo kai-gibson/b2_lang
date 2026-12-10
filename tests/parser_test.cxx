@@ -612,3 +612,23 @@ TEST(ParserTest, ParsesArrayTypeExpr) {
   auto base_type = cast<TypeExpression>(ret_type->base_type.get());
   ASSERT_EQ(base_type->name, "Float64");
 }
+
+TEST(ParserTest, ParsesArrayLiteral) {
+  PARSE_EXPR(assign, R"(
+      arr = [1, 2, 3]
+  )");
+
+  auto arr_decl = cast<VariableDeclarationStatement>(assign.get());
+  ASSERT_EQ(arr_decl->name, "arr");
+
+  auto array_literal = cast<ArrayLiteralExpression>(arr_decl->value.get());
+  ASSERT_EQ(array_literal->elements.size(), 3);
+
+  auto a = cast<IntLiteralExpression>(array_literal->elements.at(0).get());
+  auto b = cast<IntLiteralExpression>(array_literal->elements.at(1).get());
+  auto c = cast<IntLiteralExpression>(array_literal->elements.at(2).get());
+
+  ASSERT_EQ(a->value, 1);
+  ASSERT_EQ(b->value, 2);
+  ASSERT_EQ(c->value, 3);
+}

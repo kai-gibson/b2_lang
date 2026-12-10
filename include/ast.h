@@ -38,6 +38,7 @@ enum class NodeKind : uint8_t {
   AddressOfExpression,
   DereferenceExpression,
   FunctionParameterStatement,
+  ArrayLiteralExpression,
 };
 
 /*
@@ -75,7 +76,7 @@ struct FloatLiteralExpression : public ASTNode {
       : ASTNode(source_location, KIND), value(value) {}
 
   double value;
-  Type* resolved_type;
+  Type* resolved_type{};
   void accept(Visitor& v) override;
 };
 
@@ -91,8 +92,8 @@ struct BinaryExpression : public ASTNode {
 
   BinaryOperation op;
   std::unique_ptr<ASTNode> lhs, rhs;
-  Type* operand_type;
-  Type* resolved_type;
+  Type* operand_type{};
+  Type* resolved_type{};
   void accept(Visitor& v) override;
 };
 
@@ -103,7 +104,7 @@ struct VariableExpression : public ASTNode {
       : ASTNode(source_location, KIND), name(std::move(name)) {}
 
   std::string name;
-  Type* resolved_type;
+  Type* resolved_type{};
   void accept(Visitor& v) override;
 };
 
@@ -119,7 +120,7 @@ struct VariableAssignmentStatement : public ASTNode {
 
   std::unique_ptr<ASTNode> place_expr;
   std::unique_ptr<ASTNode> value_expr;
-  Type* assignment_type;
+  Type* assignment_type{};
   void accept(Visitor& v) override;
 };
 
@@ -138,7 +139,7 @@ struct VariableDeclarationStatement : public ASTNode {
   std::string name;
   std::unique_ptr<ASTNode> value;
   std::unique_ptr<ASTNode> type_identifier;
-  Type* declaration_type;
+  Type* declaration_type{};
   void accept(Visitor& v) override;
 };
 
@@ -149,7 +150,7 @@ struct ShowStatement : public ASTNode {
       : ASTNode(source_location, KIND), expr(std::move(expr)) {}
 
   std::unique_ptr<ASTNode> expr;
-  Type* expr_type;
+  Type* expr_type{};
   void accept(Visitor& v) override;
 };
 
@@ -165,7 +166,7 @@ struct FunctionDeclaration : public ASTNode {
   std::unique_ptr<ASTNode> return_type;
   std::unique_ptr<ASTNode> statements;
 
-  FunctionType* resolved_type = nullptr;
+  FunctionType* resolved_type{};
   void accept(Visitor& v) override;
 };
 
@@ -181,7 +182,7 @@ struct FunctionParameterStatement : public ASTNode {
 
   std::string name;
   std::unique_ptr<ASTNode> type_identifier;
-  Type* type;
+  Type* type{};
   void accept(Visitor& v) override;
 };
 
@@ -212,7 +213,7 @@ struct ReturnStatement : public ASTNode {
       : ASTNode(source_location, KIND), expr(std::move(expr)) {}
 
   std::unique_ptr<ASTNode> expr = nullptr;
-  Type* expr_type;
+  Type* expr_type{};
   void accept(Visitor& v) override;
 };
 
@@ -258,7 +259,7 @@ struct IntLiteralExpression : public ASTNode {
       : ASTNode(source_location, KIND), value(std::move(value)) {}
 
   bmp::int128_t value;
-  Type* resolved_type;
+  Type* resolved_type{};
   void accept(Visitor& v) override;
 };
 
@@ -306,7 +307,7 @@ struct UnaryExpression : public ASTNode {
 
   UnaryOperation op;
   std::unique_ptr<ASTNode> operand;
-  Type* resolved_type;
+  Type* resolved_type{};
   void accept(Visitor& v) override;
 };
 
@@ -317,7 +318,7 @@ struct AddressOfExpression : public ASTNode {
       : ASTNode(source_location, KIND), place_expr(std::move(place_expr)) {}
 
   std::unique_ptr<ASTNode> place_expr;
-  Type* resolved_type;
+  Type* resolved_type{};
   void accept(Visitor& v) override;
 };
 
@@ -328,7 +329,18 @@ struct DereferenceExpression : public ASTNode {
       : ASTNode(source_location, KIND), pointer(std::move(pointer)) {}
 
   std::unique_ptr<ASTNode> pointer;
-  Type* resolved_type;
+  Type* resolved_type{};
+  void accept(Visitor& v) override;
+};
+
+struct ArrayLiteralExpression : public ASTNode {
+  static constexpr NodeKind KIND = NodeKind::ArrayLiteralExpression;
+  ArrayLiteralExpression(SourceLocation source_location)
+      : ASTNode(source_location, KIND) {}
+
+  Type* element_type{};
+  Type* array_type{};
+  std::vector<std::unique_ptr<ASTNode>> elements;
   void accept(Visitor& v) override;
 };
 
