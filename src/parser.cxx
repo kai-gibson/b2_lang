@@ -102,6 +102,22 @@ auto Parser::parse_paren_expression() -> std::unique_ptr<ASTNode> {
   return expr;
 }
 
+auto Parser::parse_array_literal() -> std::unique_ptr<ASTNode> {
+  auto start = consume(TokenType::LSquareBracket);
+
+  auto literal =
+      std::make_unique<ArrayLiteralExpression>(start.source_location);
+
+  while (peek().type != TokenType::RSquareBracket) {
+    literal->elements.push_back(parse_expression(0));
+    if (peek().type != TokenType::RSquareBracket) consume(TokenType::Comma);
+  }
+
+  consume(TokenType::RSquareBracket);
+
+  return std::move(literal);
+}
+
 auto Parser::parse_function_call_expression(Token& name)
     -> std::unique_ptr<ASTNode> {
   consume(TokenType::LParen);
@@ -141,6 +157,8 @@ auto Parser::parse_primary_expression() -> std::unique_ptr<ASTNode> {
       return parse_paren_expression();
     case TokenType::Identifier:
       return parse_identifier_expression();
+    case TokenType::LSquareBracket:
+      return parse_array_literal();
     default:
       throw ParseError(peek().source_location,
                        "Unexpected primary expression: {}", peek().type);
