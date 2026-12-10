@@ -632,3 +632,51 @@ TEST(ParserTest, ParsesArrayLiteral) {
   ASSERT_EQ(b->value, 2);
   ASSERT_EQ(c->value, 3);
 }
+
+TEST(ParserTest, ParsesArrayLiteralVarExpr) {
+  PARSE_STMTS(stmts, R"(
+      x = 1
+      y = 2
+      z = 3
+      
+      arr = [x, y, z]
+  )");
+
+  ASSERT_EQ(stmts.size(), 4);
+
+  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(3).get());
+  ASSERT_EQ(arr_decl->name, "arr");
+
+  auto array_literal = cast<ArrayLiteralExpression>(arr_decl->value.get());
+  ASSERT_EQ(array_literal->elements.size(), 3);
+
+  auto x = cast<VariableExpression>(array_literal->elements.at(0).get());
+  auto y = cast<VariableExpression>(array_literal->elements.at(1).get());
+  auto z = cast<VariableExpression>(array_literal->elements.at(2).get());
+
+  ASSERT_EQ(x->name, "x");
+  ASSERT_EQ(y->name, "y");
+  ASSERT_EQ(z->name, "z");
+}
+
+TEST(ParserTest, ParsesArrayLiteralFloatExpr) {
+  PARSE_STMTS(stmts, R"(
+      arr = [12.3, 45.6, 89.9]
+  )");
+
+  ASSERT_EQ(stmts.size(), 1);
+
+  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  ASSERT_EQ(arr_decl->name, "arr");
+
+  auto array_literal = cast<ArrayLiteralExpression>(arr_decl->value.get());
+  ASSERT_EQ(array_literal->elements.size(), 3);
+
+  auto x = cast<FloatLiteralExpression>(array_literal->elements.at(0).get());
+  auto y = cast<FloatLiteralExpression>(array_literal->elements.at(1).get());
+  auto z = cast<FloatLiteralExpression>(array_literal->elements.at(2).get());
+
+  ASSERT_EQ(x->value, 12.3);
+  ASSERT_EQ(y->value, 45.6);
+  ASSERT_EQ(z->value, 89.9);
+}

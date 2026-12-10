@@ -86,7 +86,7 @@ auto TypeInterner::get_function(Type* return_type, std::span<Type*> params)
   return get<FunctionType>(return_type, params);
 }
 
-auto TypeInterner::get_array(int64_t size, Type* base) -> Type* {
+auto TypeInterner::get_array(uint64_t size, Type* base) -> Type* {
   return get<ArrayType>(size, base);
 }
 

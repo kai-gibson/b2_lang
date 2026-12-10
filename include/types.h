@@ -320,7 +320,7 @@ class TypeInterner {
   auto get_unit() -> Type*;
   auto get_function(Type* return_type, std::span<Type*> params)
       -> FunctionType*;
-  auto get_array(int64_t size, Type* base) -> Type*;
+  auto get_array(uint64_t size, Type* base) -> Type*;
 };
 
 // helpers

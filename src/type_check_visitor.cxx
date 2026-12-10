@@ -597,7 +597,7 @@ auto TypeCheckVisitor::infer_array_type_expr(ArrayTypeExpression* node)
   check_expr(node->size.get(), context->type_interner.get_int64());
   auto size = cast<IntLiteralExpression>(node->size.get());
 
-  return context->type_interner.get_array(size->value.convert_to<int64_t>(),
+  return context->type_interner.get_array(size->value.convert_to<uint64_t>(),
                                           base);
 }
 
@@ -755,6 +755,46 @@ auto TypeCheckVisitor::infer_deref_expr(DereferenceExpression* node) -> Type* {
   return ptr_type->base;
 }
 
+auto TypeCheckVisitor::infer_array_literal_expr(ArrayLiteralExpression* node)
+    -> Type* {
+  if (node->elements.size() == 0) {
+    throw TypeError(
+        node->source_location,
+        "Can't infer type from an empty array literal. Add a type annotation");
+  }
+
+  // find the first concrete type, and check every other element against it
+  // worst case, we don't find a concrete type in the array.
+  Type* element_type{};
+  Type* literal_type = context->type_interner.get_int_literal();
+
+  for (const auto& element : node->elements) {
+    auto type = infer_expr(element.get());
+
+    if (!is_literal(type)) {
+      element_type = type;
+      break;
+    } else {
+      // float literal supersedes int
+      if (type->kind() == TypeKind::FloatLiteral)
+        literal_type = context->type_interner.get_float_literal();
+    }
+  }
+
+  // no concrete types found at all.
+  if (element_type == nullptr) {
+    element_type =
+        get_literal_default(literal_type, node->source_location, this->context);
+  }
+
+  // check all the other elements are the same type
+  for (const auto& element : node->elements) {
+    check_expr(element.get(), element_type);
+  }
+
+  return context->type_interner.get_array(node->elements.size(), element_type);
+}
+
 auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
@@ -780,7 +820,7 @@ auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
     case NodeKind::ArrayTypeExpression:
       return infer_array_type_expr(cast<ArrayTypeExpression>(node));
     case NodeKind::ArrayLiteralExpression:
-      throw std::runtime_error("not implemented");
+      return infer_array_literal_expr(cast<ArrayLiteralExpression>(node));
 
     case NodeKind::CycleStatement:
     case NodeKind::BreakStatement:

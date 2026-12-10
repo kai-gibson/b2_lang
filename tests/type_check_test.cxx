@@ -602,6 +602,78 @@ TEST(TypeCheckTest, CreatesArrayType) {
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Float64);
 }
 
+TEST(TypeCheckTest, InfersArrayIntLiteral) {
+  CHECK_EXPR(stmt, R"(
+    array = [1, 2, 3]
+  )");
+
+  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Int32);
+}
+
+TEST(TypeCheckTest, InfersArrayFloatLiteral) {
+  CHECK_EXPR(stmt, R"(
+    array = [1.1, 2.2, 3.3]
+  )");
+
+  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Float64);
+}
+
+TEST(TypeCheckTest, InfersArrayFloatMixedLiteral) {
+  CHECK_EXPR(stmt, R"(
+    array = [1, 2, 3.3]
+  )");
+
+  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Float64);
+}
+
+TEST(TypeCheckTest, InfersArrayInt8) {
+  CHECK_STMTS(stmts, R"(
+    x: Int8 = 1
+    array = [x, 2, 3]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Int8);
+}
+
+TEST(TypeCheckTest, InfersArrayInt16) {
+  CHECK_STMTS(stmts, R"(
+    x: Int16 = 1
+    array = [x, 2, 3]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Int16);
+}
+
+TEST(TypeCheckTest, InfersArrayInt32) {
+  CHECK_STMTS(stmts, R"(
+    x: Int32 = 1
+    array = [x, 2, 3]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Int32);
+}
+
 TEST(TypeCheckTest, ChecksInt32FromDeref) {
   CHECK_STMTS(stmts, R"(
     x = 10

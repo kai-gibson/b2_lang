@@ -137,6 +137,7 @@ class TypeCheckVisitor {
   auto infer_expr_type_expr(TypeExpression* node) -> Type*;
   auto infer_expr_pointer_type_expr(PointerTypeExpression* node) -> Type*;
   auto infer_array_type_expr(ArrayTypeExpression* node) -> Type*;
+  auto infer_array_literal_expr(ArrayLiteralExpression* node) -> Type*;
   auto infer_expr_func_call(FunctionCall* node) -> Type*;
   auto infer_expr_var_expr(VariableExpression* node) -> Type*;
   auto infer_expr_bin_expr(BinaryExpression* node) -> Type*;
