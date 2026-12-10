@@ -412,7 +412,6 @@ class AssignByTypeParamTest : public testing::TestWithParam<AssignByType> {};
 
 // printf just prints 0 for this... I need to fpext it to a double first
 // AssignByType{"Float32Assign", "Float32 = 2.22", "2.22\n"},
-
 INSTANTIATE_TEST_SUITE_P(
     AssignBy, AssignByTypeParamTest,
     testing::Values(AssignByType{"Int8Assign", "Int8 = 9", "9\n"},
@@ -430,10 +429,47 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.name;
     }));
 
-TEST_P(AssignByTypeParamTest, ProducesExpectedValue) {
+TEST_P(AssignByTypeParamTest, ProducesExpectedValueAssign) {
   constexpr auto format_str = R"(
     func main() -> Int32
       x: {}
+      show x
+      return 0
+    end
+  )";
+
+  auto program = std::format(format_str, GetParam().input);
+  RUN_OUTPUT(output, str_output, program);
+
+  ASSERT_EQ(GetParam().output, str_output);
+  ASSERT_EQ(output, 0);
+}
+
+class AssignSquareTypeParamTest : public AssignByTypeParamTest {};
+
+INSTANTIATE_TEST_SUITE_P(
+    AssignSquared, AssignSquareTypeParamTest,
+    testing::Values(
+        AssignByType{"Int8Assign", "Int8 = 8", "64\n"},
+        AssignByType{"Int16Assign", "Int16 = 16", "256\n"},
+        AssignByType{"Int32Assign", "Int32 = 2048", "4194304\n"},
+        AssignByType{"Int64Assign", "Int64 = 4194304", "17592186044416\n"},
+        AssignByType{"UInt8Assign", "UInt8 = 8", "64\n"},
+        AssignByType{"UInt16Assign", "UInt16 = 16", "256\n"},
+        AssignByType{"UInt32Assign", "UInt32 = 2048", "4194304\n"},
+        AssignByType{"UInt64Assign", "UInt64 = 4194304", "17592186044416\n"},
+        AssignByType{"Float64Assign", "Float64 = 8.8", "77.440000\n"}
+
+        ),
+    ([](const testing::TestParamInfo<AssignByType>& info) -> std::string {
+      return info.param.name;
+    }));
+
+TEST_P(AssignSquareTypeParamTest, ProducesExpectedValueSquare) {
+  constexpr auto format_str = R"(
+    func main() -> Int32
+      x: {}
+      set x = x * x
       show x
       return 0
     end
