@@ -138,24 +138,41 @@ void CodegenVisitor::visit(VariableDeclarationStatement& stmt) {
         "value");
   }
 
-  auto r = emit(*stmt.value);
-
   if (!stmt.declaration_type) {
     throw CodegenError(stmt.source_location, "Unable to resolve variable type");
   }
 
   auto type = get_llvm_type(stmt.source_location, stmt.declaration_type);
   auto* alloca = llvm_builder->CreateAlloca(type, nullptr, stmt.name);
-  llvm_builder->CreateStore(r, alloca);
   named_values[stmt.name] = alloca;
+
+  // Array literals need to turn into N getelementptr + CreateStore calls
+  if (stmt.value->kind() == NodeKind::ArrayLiteralExpression) {
+    auto arr = cast<ArrayLiteralExpression>(stmt.value.get());
+    emit_array_stores(alloca, *arr);
+
+    return;
+  }
+
+  auto r = emit(*stmt.value);
+
+  llvm_builder->CreateStore(r, alloca);
   result = r;
   return;
 }
 
 void CodegenVisitor::visit(VariableAssignmentStatement& stmt) {
   auto place_expr = emit_address(stmt.place_expr.get());
-  auto value_expr = emit(*stmt.value_expr);
 
+  // Array literals need to turn into N getelementptr + CreateStore calls
+  if (stmt.value_expr->kind() == NodeKind::ArrayLiteralExpression) {
+    auto arr = cast<ArrayLiteralExpression>(stmt.value_expr.get());
+    emit_array_stores(place_expr, *arr);
+
+    return;
+  }
+
+  auto value_expr = emit(*stmt.value_expr);
   result = llvm_builder->CreateStore(value_expr, place_expr);
   return;
 }
@@ -541,6 +558,7 @@ void CodegenVisitor::visit(DereferenceExpression& deref) {
 }
 
 void CodegenVisitor::visit(ArrayLiteralExpression& array) {
+  auto type = get_llvm_type(array.source_location, array.array_type);
   throw std::runtime_error("Not implemented");
 }
 
@@ -584,5 +602,19 @@ auto CodegenVisitor::emit_address(ASTNode* node) -> llvm::Value* {
     default:
       throw CodegenError(node->source_location,
                          "Expression is not an addressable space");
+  }
+}
+
+void CodegenVisitor::emit_array_stores(llvm::Value* target,
+                                       ArrayLiteralExpression& array) {
+  // expand array literals into multiple stores plus getelementptr's
+  for (size_t index = 0; index < array.elements.size(); index++) {
+    auto& element = array.elements.at(index);
+    auto llvm_index =
+        llvm::ConstantInt::get(llvm::Type::getInt64Ty(*llvm_context), index);
+
+    auto value = emit(*element);
+    auto gep = llvm_builder->CreateGEP(target->getType(), target, {llvm_index});
+    llvm_builder->CreateStore(value, gep);
   }
 }

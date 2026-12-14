@@ -117,15 +117,15 @@ struct PointerType : public Type {
 
 struct ArrayType : public Type {
   static constexpr TypeKind KIND = TypeKind::Array;
-  ArrayType(int64_t size, Type* base) : Type(KIND), size(size), base(base) {}
+  ArrayType(uint64_t size, Type* base) : Type(KIND), size(size), base(base) {}
 
-  int64_t size;
+  uint64_t size;
   Type* base;
 
  protected:
   [[nodiscard]] auto hash_fields() const -> size_t override {
     auto seed = std::hash<const Type*>{}(base);
-    hash_combine(seed, std::hash<int64_t>{}(size));
+    hash_combine(seed, std::hash<uint64_t>{}(size));
     return seed;
   }
 

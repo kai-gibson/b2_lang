@@ -519,6 +519,13 @@ void TypeCheckVisitor::check_array_literal_expr(ArrayLiteralExpression* node,
 
   auto array_type = cast<ArrayType>(expected);
 
+  if (node->elements.size() != array_type->size) {
+    throw TypeError(node->source_location,
+                    "Target variable is [{}]{}, array literal value is size {}",
+                    array_type->size, array_type->base->kind(),
+                    node->elements.size());
+  }
+
   for (const auto& element : node->elements) {
     check_expr(element.get(), array_type->base);
   }

@@ -786,3 +786,11 @@ TEST(TypeCheckTest, ThrowsOnWrongParamType) {
         HasSubstr("Float literal (3.3) cannot be converted to type Int32"));
   }
 }
+TEST(TypeCheckTest, ThrowsOnAssignIncorrectlySizedArrayLiteral) {
+  CHECK_STMTS_THROWS(
+      stmts, R"(
+    array = [1, 2, 3, 4]
+    set array = [8, 9, 10]
+  )",
+      TypeError&, "Target variable is [4]Int32, array literal value is size 3");
+}
