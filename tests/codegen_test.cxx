@@ -504,3 +504,66 @@ TEST_P(AssignSquareTypeParamTest, ProducesExpectedValueSquare) {
   ASSERT_EQ(GetParam().output, str_output);
   ASSERT_EQ(output, 0);
 }
+
+TEST(CodegenTest, ProducesArrayAccess) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      array = [1,2,3,4]
+    
+      elem = array[1]
+    
+      return elem
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 2);
+}
+
+TEST(CodegenTest, ProducesArrayAccessAndSet) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      array = [1,2,3,4]
+    
+      set array[3] = 99
+    
+      return array[3]
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 99);
+}
+
+TEST(CodegenTest, ProducesFloatArray) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      array = [1.123456, 2.234567, 3.345678]
+    
+      set array[1] = 2.234568
+    
+      show array[1]
+      return 0
+    end
+  )";
+
+  RUN_OUTPUT(output, str_out, program);
+  ASSERT_EQ(str_out, "2.234568\n");
+}
+
+TEST(CodegenTest, ProducesMatrix) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      array = [
+        [1, 2, 3], 
+        [4, 5, 6], 
+        [7, 8, 9],
+      ]
+    
+      return array[0][0] + array[1][1] + array[2][2]
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 15);
+}

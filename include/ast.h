@@ -355,6 +355,7 @@ struct ArrayAccessExpression : public ASTNode {
         index_value(std::move(index_value)) {}
 
   Type* resolved_type{};
+  Type* array_type{};
   std::unique_ptr<ASTNode> place_expr;
   std::unique_ptr<ASTNode> index_value;
   void accept(Visitor& v) override;

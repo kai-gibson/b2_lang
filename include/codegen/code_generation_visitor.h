@@ -72,6 +72,8 @@ class CodegenVisitor : public Visitor {
   void output_llvm(const std::string_view filename);
   auto get_llvm_type(SourceLocation source_location, Type* type) -> llvm::Type*;
 
+  auto emit_array_access_address(ArrayAccessExpression* access) -> llvm::Value*;
+
   std::unique_ptr<llvm::LLVMContext> llvm_context;
   std::unique_ptr<llvm::Module> llvm_module;
   std::unique_ptr<llvm::IRBuilder<>> llvm_builder;

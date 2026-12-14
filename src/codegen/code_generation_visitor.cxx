@@ -288,6 +288,7 @@ void CodegenVisitor::visit(VariableExpression& expr) {
   }
 
   auto type = get_llvm_type(expr.source_location, expr.resolved_type);
+
   result = llvm_builder->CreateLoad(type, alloca, expr.name);
 }
 
@@ -558,7 +559,6 @@ void CodegenVisitor::visit(DereferenceExpression& deref) {
 }
 
 void CodegenVisitor::visit(ArrayLiteralExpression& array) {
-  auto type = get_llvm_type(array.source_location, array.array_type);
   throw std::runtime_error("Not implemented");
 }
 
@@ -599,6 +599,9 @@ auto CodegenVisitor::emit_address(ASTNode* node) -> llvm::Value* {
       }
       return alloca;
     }
+    case NodeKind::ArrayAccessExpression: {
+      return emit_array_access_address(cast<ArrayAccessExpression>(node));
+    }
     default:
       throw CodegenError(node->source_location,
                          "Expression is not an addressable space");
@@ -613,10 +616,32 @@ void CodegenVisitor::emit_array_stores(llvm::Value* target,
     auto llvm_index =
         llvm::ConstantInt::get(llvm::Type::getInt64Ty(*llvm_context), index);
 
-    auto value = emit(*element);
-    auto gep = llvm_builder->CreateGEP(target->getType(), target, {llvm_index});
-    llvm_builder->CreateStore(value, gep);
+    auto gep = llvm_builder->CreateInBoundsGEP(
+        get_llvm_type(array.source_location, array.array_type), target,
+        {llvm_builder->getInt64(0), llvm_index});
+
+    if (element->kind() == NodeKind::ArrayLiteralExpression) {
+      auto nested_array = cast<ArrayLiteralExpression>(element.get());
+      emit_array_stores(gep, *nested_array);
+    } else {
+      auto value = emit(*element);
+      llvm_builder->CreateStore(value, gep);
+    }
   }
 }
 
-void CodegenVisitor::visit(ArrayAccessExpression& access) {}
+auto CodegenVisitor::emit_array_access_address(ArrayAccessExpression* access)
+    -> llvm::Value* {
+  auto place = emit_address(access->place_expr.get());
+  auto index = emit(*access->index_value);
+
+  return llvm_builder->CreateInBoundsGEP(
+      get_llvm_type(access->source_location, access->array_type), place,
+      {llvm_builder->getInt64(0), index});
+}
+
+void CodegenVisitor::visit(ArrayAccessExpression& access) {
+  auto addr = emit_array_access_address(&access);
+  result = llvm_builder->CreateLoad(
+      get_llvm_type(access.source_location, access.resolved_type), addr);
+}

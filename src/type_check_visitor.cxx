@@ -570,6 +570,7 @@ void TypeCheckVisitor::check_array_access_expr(ArrayAccessExpression* node,
                     expected->kind(), inner_type->kind());
   }
 
+  node->array_type = array_type;
   node->resolved_type = inner_type;
 }
 
@@ -896,6 +897,7 @@ auto TypeCheckVisitor::infer_array_access_expr(ArrayAccessExpression* node)
   }
 
   node->resolved_type = array_type->base;
+  node->array_type = array_type;
   return array_type->base;
 }
 

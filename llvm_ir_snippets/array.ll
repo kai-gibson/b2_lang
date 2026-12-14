@@ -47,11 +47,15 @@ loop.end:
 define i32 @main() {
 entry:
   %arr = alloca [4 x i32]
-  %elem = getelementptr [4 x i32], ptr %arr, i32 0
+  %elem = getelementptr [4 x i32], ptr %arr, i32 0, i32 0
   store i32 10, ptr %elem
-  %0 = load i32, ptr %elem
+  %elem2 = getelementptr [4 x i32], ptr %arr, i32 0, i32 1
+  store i32 11, ptr %elem2
+  %d = load i32, ptr %elem
+  %e = load i32, ptr %elem2
 
-  %1 = call i32 (ptr, ...) @printf(ptr @fmt, i32 %0) 
+  %f = call i32 (ptr, ...) @printf(ptr @fmt, i32 %d) 
+  %g = call i32 (ptr, ...) @printf(ptr @fmt, i32 %e) 
 
   %s = alloca %Slice
   %arr_ptr = getelementptr %Slice, ptr %s, i32 0, i32 0
