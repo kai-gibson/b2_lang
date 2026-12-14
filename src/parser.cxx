@@ -48,6 +48,7 @@ auto prefix_binding_power(TokenType t) -> BindingPower {
 auto postfix_binding_power(TokenType t) -> BindingPower {
   switch (t) {
     case TokenType::DotStar:
+    case TokenType::LSquareBracket:
       return {.left = 14, .right = 0};
 
     default:
@@ -193,10 +194,22 @@ auto Parser::make_postfix_expression(std::unique_ptr<ASTNode> lhs)
     -> std::unique_ptr<ASTNode> {
   auto token = peek();
   switch (token.type) {
-    case TokenType::DotStar:
+    case TokenType::DotStar: {
       advance();
       return std::make_unique<DereferenceExpression>(token.source_location,
                                                      std::move(lhs));
+    }
+
+    case TokenType::LSquareBracket: {
+      auto start = consume(TokenType::LSquareBracket);
+      auto index = parse_expression(0);
+
+      consume(TokenType::RSquareBracket);
+
+      return std::make_unique<ArrayAccessExpression>(
+          start.source_location, std::move(lhs), std::move(index));
+    }
+
     default:
       throw ParseError(peek().source_location,
                        "Unexpected postfix expression: {}", peek().type);

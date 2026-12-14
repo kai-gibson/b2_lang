@@ -245,6 +245,13 @@ struct PrintVisitor : public Visitor {
       element->accept(*this);
     }
   }
+
+  void visit(ArrayAccessExpression& access) override {
+    auto node = printer.add_node(access.kind());
+    print_type(access.resolved_type);
+
+    access.index_value->accept(*this);
+  }
 };
 
 #endif  // PRINT_VISITOR_H

@@ -586,6 +586,28 @@ TEST(TypeCheckTest, InfersArrayIntLiteral) {
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Int32);
 }
 
+TEST(TypeCheckTest, InfersArrayElement) {
+  CHECK_STMTS(stmts, R"(
+    array = [1, 2, 3]
+    elem = array[1]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto elem_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  ASSERT_EQ(elem_decl->declaration_type->kind(), TypeKind::Int32);
+}
+
+TEST(TypeCheckTest, ChecksArrayElement) {
+  CHECK_STMTS(stmts, R"(
+    array = [1.0, 2.0, 3.0]
+    elem: Float64 = array[1]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto elem_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  ASSERT_EQ(elem_decl->declaration_type->kind(), TypeKind::Float64);
+}
+
 TEST(TypeCheckTest, InfersArrayFloatLiteral) {
   CHECK_EXPR(stmt, R"(
     array = [1.1, 2.2, 3.3]
@@ -786,6 +808,7 @@ TEST(TypeCheckTest, ThrowsOnWrongParamType) {
         HasSubstr("Float literal (3.3) cannot be converted to type Int32"));
   }
 }
+
 TEST(TypeCheckTest, ThrowsOnAssignIncorrectlySizedArrayLiteral) {
   CHECK_STMTS_THROWS(
       stmts, R"(
@@ -793,4 +816,23 @@ TEST(TypeCheckTest, ThrowsOnAssignIncorrectlySizedArrayLiteral) {
     set array = [8, 9, 10]
   )",
       TypeError&, "Target variable is [4]Int32, array literal value is size 3");
+}
+
+TEST(TypeCheckTest, ThrowsOnAccessOutOfRange){
+    CHECK_STMTS_THROWS(stmts, R"(
+    array = [1, 2, 3, 4]
+    elem = array[5]
+  )",
+                       TypeError&,
+                       "Array size is 4, attempted to index outside that range "
+                       "with literal 5")}
+
+TEST(TypeCheckTest, ThrowsOnCheckAccessOutOfRange) {
+  CHECK_STMTS_THROWS(stmts, R"(
+    array = [1, 2, 3, 4]
+    elem: Int32 = array[5]
+  )",
+                     TypeError&,
+                     "Array size is 4, attempted to index outside that range "
+                     "with literal 5")
 }

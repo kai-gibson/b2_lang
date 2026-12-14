@@ -132,6 +132,7 @@ class TypeCheckVisitor {
   void check_address_of_expr(AddressOfExpression* node, Type* expected);
   void check_deref_expr(DereferenceExpression* node, Type* expected);
   void check_array_literal_expr(ArrayLiteralExpression* node, Type* expected);
+  void check_array_access_expr(ArrayAccessExpression* node, Type* expected);
 
   auto infer_expr(ASTNode* node) -> Type*;
   auto infer_expr_int_literal(IntLiteralExpression* node) -> Type*;
@@ -146,6 +147,7 @@ class TypeCheckVisitor {
   auto infer_unary_expr(UnaryExpression* node) -> Type*;
   auto infer_address_of_expr(AddressOfExpression* node) -> Type*;
   auto infer_deref_expr(DereferenceExpression* node) -> Type*;
+  auto infer_array_access_expr(ArrayAccessExpression* node) -> Type*;
 
   auto block_statement(std::vector<std::unique_ptr<ASTNode>>& statements)
       -> void;

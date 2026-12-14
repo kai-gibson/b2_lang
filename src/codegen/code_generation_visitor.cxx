@@ -618,3 +618,5 @@ void CodegenVisitor::emit_array_stores(llvm::Value* target,
     llvm_builder->CreateStore(value, gep);
   }
 }
+
+void CodegenVisitor::visit(ArrayAccessExpression& access) {}
