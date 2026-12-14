@@ -312,6 +312,7 @@ void TypeCheckVisitor::visit_statement_node(ASTNode* node) {
     case NodeKind::ArrayTypeExpression:
     case NodeKind::ArrayLiteralExpression:
     case NodeKind::ArrayAccessExpression:
+    case NodeKind::DotAccessExpression:
       throw TypeError(
           node->source_location,
           "visit_statement_node should never visit an expression node");
@@ -574,6 +575,33 @@ void TypeCheckVisitor::check_array_access_expr(ArrayAccessExpression* node,
   node->resolved_type = inner_type;
 }
 
+void TypeCheckVisitor::check_dot_access_expr(DotAccessExpression* node,
+                                             Type* expected) {
+  verify_place_expr(node->place_expr.get(),
+                    "Cannot use dot access operator '.' on");
+
+  auto place_type = infer_expr(node->place_expr.get());
+  if (place_type->kind() == TypeKind::Array) {
+    if (node->identifier == "length") {
+      node->resolved_type = context->type_interner.get_int64();
+      node->place_type = place_type;
+      if (expected != node->resolved_type) {
+        throw TypeError(
+            node->source_location,
+            "Expected {}, got {} in dot access expression on an array operand",
+            expected->kind(), node->resolved_type->kind());
+      }
+    }
+
+    throw TypeError(node->source_location, "Unknown field \"{}\" for type {}",
+                    node->identifier, place_type->kind());
+
+  } else {
+    throw TypeError(node->source_location,
+                    "Dot not implemented for non-array types");
+  }
+}
+
 void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
@@ -616,6 +644,10 @@ void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
 
     case NodeKind::ArrayAccessExpression:
       check_array_access_expr(cast<ArrayAccessExpression>(node), expected);
+      break;
+
+    case NodeKind::DotAccessExpression:
+      check_dot_access_expr(cast<DotAccessExpression>(node), expected);
       break;
 
     case NodeKind::CycleStatement:
@@ -901,6 +933,28 @@ auto TypeCheckVisitor::infer_array_access_expr(ArrayAccessExpression* node)
   return array_type->base;
 }
 
+auto TypeCheckVisitor::infer_dot_access_expr(DotAccessExpression* node)
+    -> Type* {
+  verify_place_expr(node->place_expr.get(),
+                    "Cannot use dot access operator '.' on");
+
+  auto place_type = infer_expr(node->place_expr.get());
+  if (place_type->kind() == TypeKind::Array) {
+    if (node->identifier == "length") {
+      node->place_type = place_type;
+      node->resolved_type = context->type_interner.get_int64();
+      return node->resolved_type;
+    }
+
+    throw TypeError(node->source_location, "Unknown field \"{}\" for type {}",
+                    node->identifier, place_type->kind());
+
+  } else {
+    throw TypeError(node->source_location,
+                    "Dot not implemented for non-array types");
+  }
+}
+
 auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
@@ -929,6 +983,8 @@ auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
       return infer_array_literal_expr(cast<ArrayLiteralExpression>(node));
     case NodeKind::ArrayAccessExpression:
       return infer_array_access_expr(cast<ArrayAccessExpression>(node));
+    case NodeKind::DotAccessExpression:
+      return infer_dot_access_expr(cast<DotAccessExpression>(node));
 
     case NodeKind::CycleStatement:
     case NodeKind::BreakStatement:

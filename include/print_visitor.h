@@ -250,7 +250,17 @@ struct PrintVisitor : public Visitor {
     auto node = printer.add_node(access.kind());
     print_type(access.resolved_type);
 
+    access.place_expr->accept(*this);
     access.index_value->accept(*this);
+  }
+
+  void visit(DotAccessExpression& access) override {
+    auto node = printer.add_node(access.kind());
+    print_type(access.resolved_type);
+    print_type(access.place_type, "PlaceType");
+
+    access.place_expr->accept(*this);
+    printer.add_string_value(access.identifier);
   }
 };
 

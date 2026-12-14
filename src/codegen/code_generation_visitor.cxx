@@ -645,3 +645,14 @@ void CodegenVisitor::visit(ArrayAccessExpression& access) {
   result = llvm_builder->CreateLoad(
       get_llvm_type(access.source_location, access.resolved_type), addr);
 }
+
+void CodegenVisitor::visit(DotAccessExpression& access) {
+  if (access.identifier == "length" &&
+      access.place_type->kind() == TypeKind::Array) {
+    auto array_type = cast<ArrayType>(access.place_type);
+    result = llvm_builder->getInt64(array_type->size);
+  } else {
+    throw CodegenError(access.source_location,
+                       "Only array.length is implemented so far");
+  }
+}

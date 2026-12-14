@@ -27,3 +27,4 @@ void FunctionParameterStatement::accept(Visitor& v) { v.visit(*this); }
 void ArrayTypeExpression::accept(Visitor& v) { v.visit(*this); }
 void ArrayLiteralExpression::accept(Visitor& v) { v.visit(*this); }
 void ArrayAccessExpression::accept(Visitor& v) { v.visit(*this); }
+void DotAccessExpression::accept(Visitor& v) { v.visit(*this); }

@@ -79,6 +79,7 @@ constexpr auto PREFIX_TOKENS = to_static_set<TokenType>({
 constexpr auto POSTFIX_TOKENS = to_static_set<TokenType>({
     TokenType::DotStar,
     TokenType::LSquareBracket,
+    TokenType::Dot,
 });
 
 #endif  // TOKEN_TYPE_H

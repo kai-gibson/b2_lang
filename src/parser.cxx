@@ -49,6 +49,7 @@ auto postfix_binding_power(TokenType t) -> BindingPower {
   switch (t) {
     case TokenType::DotStar:
     case TokenType::LSquareBracket:
+    case TokenType::Dot:
       return {.left = 14, .right = 0};
 
     default:
@@ -208,6 +209,14 @@ auto Parser::make_postfix_expression(std::unique_ptr<ASTNode> lhs)
 
       return std::make_unique<ArrayAccessExpression>(
           start.source_location, std::move(lhs), std::move(index));
+    }
+
+    case TokenType::Dot: {
+      auto start = consume(TokenType::Dot);
+      auto identifier = consume(TokenType::Identifier);
+
+      return std::make_unique<DotAccessExpression>(
+          start.source_location, std::move(lhs), std::move(identifier.value));
     }
 
     default:

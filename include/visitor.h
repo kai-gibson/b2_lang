@@ -29,6 +29,7 @@ struct Visitor {
   virtual void visit(ArrayTypeExpression& expr) = 0;
   virtual void visit(ArrayLiteralExpression& expr) = 0;
   virtual void visit(ArrayAccessExpression& expr) = 0;
+  virtual void visit(DotAccessExpression& expr) = 0;
 };
 
 #endif  // VISITOR_H

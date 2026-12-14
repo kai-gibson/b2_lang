@@ -403,7 +403,7 @@ TEST(CodegenTest, ArrayLoopSumWorks) {
     func main() -> Int32
       array: [4]Int32 = [1, 2, 3, 4]
     
-      index = 0
+      index: Int64 = 0
       sum = 0
     
       loop 

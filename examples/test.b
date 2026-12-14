@@ -10,5 +10,6 @@ func main() -> Int32
   show array[2][1]
   show array[0][0]
 
+  show array.length
   return 0
 end
