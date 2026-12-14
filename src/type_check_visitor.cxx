@@ -509,6 +509,24 @@ void TypeCheckVisitor::check_array_type_expr(ArrayTypeExpression* node,
                   node->kind(), expected->kind());
 }
 
+void TypeCheckVisitor::check_array_literal_expr(ArrayLiteralExpression* node,
+                                                Type* expected) {
+  if (expected->kind() != TypeKind::Array) {
+    throw TypeError(node->source_location,
+                    "Array literal found where {} was expected",
+                    expected->kind());
+  }
+
+  auto array_type = cast<ArrayType>(expected);
+
+  for (const auto& element : node->elements) {
+    check_expr(element.get(), array_type->base);
+  }
+
+  node->array_type = array_type;
+  node->element_type = array_type->base;
+}
+
 void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
@@ -546,7 +564,7 @@ void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
       break;
 
     case NodeKind::ArrayLiteralExpression:
-      throw std::runtime_error("not implemented");
+      check_array_literal_expr(cast<ArrayLiteralExpression>(node), expected);
       break;
 
     case NodeKind::CycleStatement:
@@ -792,7 +810,11 @@ auto TypeCheckVisitor::infer_array_literal_expr(ArrayLiteralExpression* node)
     check_expr(element.get(), element_type);
   }
 
-  return context->type_interner.get_array(node->elements.size(), element_type);
+  node->element_type = element_type;
+  node->array_type =
+      context->type_interner.get_array(node->elements.size(), element_type);
+
+  return node->array_type;
 }
 
 auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {

@@ -10,3 +10,4 @@ default.profraw
 output
 output.o
 Testing/Temporary
+/build.log

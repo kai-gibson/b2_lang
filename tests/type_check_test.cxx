@@ -524,50 +524,23 @@ TEST(TypeCheckTest, ThrowsOnNonPointerFromAddressUnary) {
 }
 
 TEST(TypeCheckTest, ThrowsOnAddressOfValueExpr) {
-  using ::testing::HasSubstr;
-  using ::testing::Not;
-
-  try {
-    CHECK_STMTS(stmts, R"(
-      ptr: *Int32 = &10
-    )");
-    ASSERT_TRUE(false);
-  } catch (TypeError& e) {
-    ASSERT_THAT(e.what(), HasSubstr("Cannot use address of operator '&' on "
-                                    "value expression: IntLiteralExpression"));
-  }
+  CHECK_STMT_THROWS(stmts, R"(ptr: *Int32 = &10)", TypeError&,
+                    "Cannot use address of operator '&' on value expression: "
+                    "IntLiteralExpression");
 }
 
 TEST(TypeCheckTest, ThrowsOnAddressOfInferValueExpr) {
-  using ::testing::HasSubstr;
-  using ::testing::Not;
-
-  try {
-    CHECK_STMTS(stmts, R"(
-      ptr = &10
-    )");
-    ASSERT_TRUE(false);
-  } catch (TypeError& e) {
-    ASSERT_THAT(e.what(), HasSubstr("Cannot use address of operator '&' on "
-                                    "value expression: IntLiteralExpression"));
-  }
+  CHECK_STMTS_THROWS(stmts, R"(ptr = &10)", TypeError&,
+                     "Cannot use address of operator '&' on value expression: "
+                     "IntLiteralExpression");
 }
 
 TEST(TypeCheckTest, ThrowsOnAddressOfWrongPlaceExprType) {
-  using ::testing::HasSubstr;
-  using ::testing::Not;
-
-  try {
-    CHECK_STMTS(stmts, R"(
+  CHECK_STMTS_THROWS(stmts, R"(
       x: Int16 = 1
-      ptr: *Int32 = &x
-    )");
-    ASSERT_TRUE(false);
-  } catch (TypeError& e) {
-    ASSERT_THAT(
-        e.what(),
-        HasSubstr("Expected place expression to have type Int32. Got Int16"));
-  }
+      ptr: *Int32 = &x)",
+                     TypeError&,
+                     "Expected place expression to have type Int32. Got Int16");
 }
 
 TEST(TypeCheckTest, InfersInt32FromDeref) {
@@ -672,6 +645,28 @@ TEST(TypeCheckTest, InfersArrayInt32) {
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Int32);
+}
+
+TEST(TypeCheckTest, ChecksArrayLiteralInt32) {
+  CHECK_EXPR(stmt, R"(
+    array: [3]Int32 = [1, 2, 3]
+  )");
+
+  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Int32);
+}
+
+TEST(TypeCheckTest, ChecksArrayLiteralInt8) {
+  CHECK_EXPR(stmt, R"(
+    array: [3]Int8 = [1, 2, 3]
+  )");
+
+  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
+  ASSERT_EQ(arr_type->size, 3);
+  ASSERT_EQ(arr_type->base->kind(), TypeKind::Int8);
 }
 
 TEST(TypeCheckTest, ChecksInt32FromDeref) {

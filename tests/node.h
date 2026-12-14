@@ -64,4 +64,25 @@ auto check_simple_expression(const std::string& body, Node& node) -> void;
 #define CHECK_FNS(NAME, EXPR) \
   Nodes NAME;                 \
   ASSERT_NO_FATAL_FAILURE(check_functions(EXPR, NAME));
+
+#define CHECK_STMT_THROWS(NAME, PROGRAM, EXCEPTION_TYPE, EXCEPTION_STR) \
+  Node NAME;                                                            \
+  using ::testing::HasSubstr;                                           \
+  using ::testing::Not;                                                 \
+  try {                                                                 \
+    ASSERT_NO_FATAL_FAILURE(check_simple_expression(PROGRAM, NAME));    \
+  } catch (EXCEPTION_TYPE e) {                                          \
+    ASSERT_THAT(e.what(), HasSubstr(EXCEPTION_STR));                    \
+  }
+
+#define CHECK_STMTS_THROWS(NAME, PROGRAM, EXCEPTION_TYPE, EXCEPTION_STR) \
+  Nodes NAME;                                                            \
+  using ::testing::HasSubstr;                                            \
+  using ::testing::Not;                                                  \
+  try {                                                                  \
+    ASSERT_NO_FATAL_FAILURE(check_statements(PROGRAM, NAME));            \
+  } catch (EXCEPTION_TYPE e) {                                           \
+    ASSERT_THAT(e.what(), HasSubstr(EXCEPTION_STR));                     \
+  }
+
 #endif  // NODE_H
