@@ -75,6 +75,9 @@ struct PrintVisitor : public Visitor {
       for (auto param : func->parameters) {
         print_type(param, "ParamType");
       }
+    } else if (resolved_type->kind() == TypeKind::Slice) {
+      auto base = cast<SliceType>(resolved_type)->base;
+      print_type(base, "BaseType");
     }
   }
 
