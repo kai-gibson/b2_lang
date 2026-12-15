@@ -438,6 +438,56 @@ TEST(TypeCheckTest, InfersPointerFromAddressUnary) {
   ASSERT_EQ(addr_of_type->base->kind(), TypeKind::Int32);
 }
 
+TEST(TypeCheckTest, ChecksSliceFromAddressUnary) {
+  CHECK_STMTS(stmts, R"(
+    x = [1, 2, 3]
+    slice: []Int32 = &x
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  ASSERT_NE(x_decl->declaration_type, nullptr);
+  ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Array);
+
+  auto slice_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  ASSERT_NE(slice_decl->declaration_type, nullptr);
+  ASSERT_EQ(slice_decl->declaration_type->kind(), TypeKind::Slice);
+
+  auto slice_decl_type = cast<SliceType>(slice_decl->declaration_type);
+  ASSERT_EQ(slice_decl_type->base->kind(), TypeKind::Int32);
+
+  auto addr_of = cast<AddressOfExpression>(slice_decl->value.get());
+  ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Pointer);
+
+  auto addr_of_type = cast<PointerType>(addr_of->resolved_type);
+  ASSERT_EQ(addr_of_type->base->kind(), TypeKind::Int32);
+}
+
+TEST(TypeCheckTest, InfersSliceFromAddressUnary) {
+  CHECK_STMTS(stmts, R"(
+    x = [1, 2, 3]
+    slice = &x
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  ASSERT_NE(x_decl->declaration_type, nullptr);
+  ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Array);
+
+  auto slice_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  ASSERT_NE(slice_decl->declaration_type, nullptr);
+  ASSERT_EQ(slice_decl->declaration_type->kind(), TypeKind::Slice);
+
+  auto slice_decl_type = cast<PointerType>(slice_decl->declaration_type);
+  ASSERT_EQ(slice_decl_type->base->kind(), TypeKind::Int32);
+
+  auto addr_of = cast<AddressOfExpression>(slice_decl->value.get());
+  ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Slice);
+
+  auto addr_of_type = cast<PointerType>(addr_of->resolved_type);
+  ASSERT_EQ(addr_of_type->base->kind(), TypeKind::Int32);
+}
+
 TEST(TypeCheckTest, InfersPointerToPointer) {
   CHECK_STMTS(stmts, R"(
     x = 10
