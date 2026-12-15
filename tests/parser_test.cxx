@@ -701,3 +701,21 @@ TEST(ParserTest, ParsesArrayAccessExpr) {
   auto index = cast<IntLiteralExpression>(arr_access->index_value.get());
   ASSERT_EQ(index->value, 1);
 }
+
+TEST(ParserTest, ParsesSliceTypeExpr) {
+  PARSE_STMTS(stmts, R"(
+    arr = [1, 2, 3]
+    slice: []Int32 = &arr
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto slice_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  ASSERT_NE(slice_decl->type_identifier, nullptr);
+
+  auto slice_type =
+      cast<SliceTypeExpression>(slice_decl->type_identifier.get());
+  ASSERT_EQ(slice_type->base_type->kind(), NodeKind::TypeExpression);
+
+  auto base_type = cast<TypeExpression>(slice_type->base_type.get());
+  ASSERT_EQ(base_type->name, "Int32");
+}

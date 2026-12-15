@@ -64,6 +64,7 @@ class CodegenVisitor : public Visitor {
   void visit(ArrayLiteralExpression& array) override;
   void visit(ArrayAccessExpression& access) override;
   void visit(DotAccessExpression& access) override;
+  void visit(SliceTypeExpression& slice) override;
 
   void emit_array_stores(llvm::Value* target, ArrayLiteralExpression& array);
   auto emit_address(ASTNode* addr) -> llvm::Value*;

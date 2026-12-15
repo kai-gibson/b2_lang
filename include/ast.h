@@ -41,6 +41,7 @@ enum class NodeKind : uint8_t {
   ArrayLiteralExpression,
   ArrayAccessExpression,
   DotAccessExpression,
+  SliceTypeExpression,
 };
 
 /*
@@ -234,6 +235,17 @@ struct PointerTypeExpression : public ASTNode {
 
   PointerTypeExpression(SourceLocation source_location)
       : ASTNode(source_location, KIND) {}
+
+  std::unique_ptr<ASTNode> base_type;
+  void accept(Visitor& v) override;
+};
+
+struct SliceTypeExpression : public ASTNode {
+  static constexpr NodeKind KIND = NodeKind::SliceTypeExpression;
+
+  SliceTypeExpression(SourceLocation source_location,
+                      std::unique_ptr<ASTNode> base_type)
+      : ASTNode(source_location, KIND), base_type(std::move(base_type)) {}
 
   std::unique_ptr<ASTNode> base_type;
   void accept(Visitor& v) override;

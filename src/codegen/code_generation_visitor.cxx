@@ -93,6 +93,14 @@ auto CodegenVisitor::get_llvm_type(SourceLocation source_location, Type* type)
                                   arr->size);
     }
 
+    case TypeKind::Slice: {
+      std::vector<llvm::Type*> members = {
+          llvm::PointerType::getUnqual(*llvm_context),
+          llvm::Type::getInt64Ty(*llvm_context)};
+
+      return llvm::StructType::create(members);
+    }
+
     case TypeKind::String:
       throw CodegenError(source_location,
                          "LLVMTYPE Datatype {} not implemented", type->kind());
@@ -415,6 +423,7 @@ void CodegenVisitor::visit(ReturnStatement& ret) {
 void CodegenVisitor::visit(TypeExpression& ret) { (void)ret; }
 void CodegenVisitor::visit(PointerTypeExpression& ret) { (void)ret; }
 void CodegenVisitor::visit(ArrayTypeExpression& arr) { (void)arr; }
+void CodegenVisitor::visit(SliceTypeExpression& slice) { (void)slice; }
 
 void CodegenVisitor::visit(FunctionCall& funccall) {
   auto* fn = llvm_module->getFunction(funccall.name);

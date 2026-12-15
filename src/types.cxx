@@ -90,6 +90,10 @@ auto TypeInterner::get_array(uint64_t size, Type* base) -> Type* {
   return get<ArrayType>(size, base);
 }
 
+auto TypeInterner::get_slice(Type* base) -> SliceType* {
+  return get<SliceType>(base);
+}
+
 auto binary_op_rule(BinaryOperation op) -> BinaryOpRule {
   switch (op) {
     case BinaryOperation::Add:
@@ -157,6 +161,9 @@ auto Type::flags() const -> bitset<TypeFlag> {
 
     case TypeKind::Array:
       return {TypeFlag::Array};
+
+    case TypeKind::Slice:
+      return {TypeFlag::Slice};
 
     case TypeKind::String:
     case TypeKind::Unit:

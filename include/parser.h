@@ -62,6 +62,7 @@ class Parser {
   auto parse_identifier_type_expression() -> std::unique_ptr<ASTNode>;
   auto parse_pointer_type_expression() -> std::unique_ptr<ASTNode>;
   auto parse_array_type_expression() -> std::unique_ptr<ASTNode>;
+  auto parse_slice_type_expression() -> std::unique_ptr<ASTNode>;
   auto parse_int_expression() -> std::unique_ptr<ASTNode>;
   auto parse_if_statement() -> std::unique_ptr<ASTNode>;
   auto parse_if() -> std::unique_ptr<ASTNode>;

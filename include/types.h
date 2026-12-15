@@ -31,6 +31,7 @@ enum class TypeKind : uint8_t {
   Unit,
   Function,
   Array,
+  Slice,
 };
 
 enum class TypeFlag : uint8_t {
@@ -41,6 +42,7 @@ enum class TypeFlag : uint8_t {
   Bool,
   String,
   Array,
+  Slice,
 };
 
 constexpr auto PRIMITIVE_TYPES = to_static_map<std::string_view, TypeKind>({
@@ -244,6 +246,21 @@ struct FunctionType : public Type {
   }
 };
 
+struct SliceType : public Type {
+  static constexpr TypeKind KIND = TypeKind::Slice;
+  SliceType(Type* base) : Type(KIND), base(base) {}
+
+  Type* base;
+
+ protected:
+  [[nodiscard]] auto hash_fields() const -> size_t override {
+    return std::hash<const Type*>{}(base);
+  }
+  [[nodiscard]] auto equals_fields(const Type& other) const -> bool override {
+    return base == static_cast<const PointerType&>(other).base;
+  }
+};
+
 enum class BinaryReturnType : uint8_t { Same, Bool };
 enum class UnaryReturnType : uint8_t { Same };
 
@@ -321,6 +338,7 @@ class TypeInterner {
   auto get_function(Type* return_type, std::span<Type*> params)
       -> FunctionType*;
   auto get_array(uint64_t size, Type* base) -> Type*;
+  auto get_slice(Type* base) -> SliceType*;
 };
 
 // helpers

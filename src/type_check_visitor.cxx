@@ -313,6 +313,7 @@ void TypeCheckVisitor::visit_statement_node(ASTNode* node) {
     case NodeKind::ArrayLiteralExpression:
     case NodeKind::ArrayAccessExpression:
     case NodeKind::DotAccessExpression:
+    case NodeKind::SliceTypeExpression:
       throw TypeError(
           node->source_location,
           "visit_statement_node should never visit an expression node");
@@ -602,6 +603,13 @@ void TypeCheckVisitor::check_dot_access_expr(DotAccessExpression* node,
   }
 }
 
+void TypeCheckVisitor::check_slice_type_expr(SliceTypeExpression* node,
+                                             Type* expected) {
+  throw TypeError(node->source_location,
+                  "Attempt to check Slice type expression against type {}",
+                  expected->kind());
+}
+
 void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
@@ -648,6 +656,10 @@ void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
 
     case NodeKind::DotAccessExpression:
       check_dot_access_expr(cast<DotAccessExpression>(node), expected);
+      break;
+
+    case NodeKind::SliceTypeExpression:
+      check_slice_type_expr(cast<SliceTypeExpression>(node), expected);
       break;
 
     case NodeKind::CycleStatement:
@@ -955,6 +967,14 @@ auto TypeCheckVisitor::infer_dot_access_expr(DotAccessExpression* node)
   }
 }
 
+auto TypeCheckVisitor::infer_slice_type_expr(SliceTypeExpression* node)
+    -> Type* {
+  auto base = infer_expr(node->base_type.get());
+  auto slice_type = context->type_interner.get_slice(base);
+
+  return slice_type;
+}
+
 auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
   switch (node->kind()) {
     case NodeKind::IntLiteralExpression:
@@ -985,6 +1005,8 @@ auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
       return infer_array_access_expr(cast<ArrayAccessExpression>(node));
     case NodeKind::DotAccessExpression:
       return infer_dot_access_expr(cast<DotAccessExpression>(node));
+    case NodeKind::SliceTypeExpression:
+      return infer_slice_type_expr(cast<SliceTypeExpression>(node));
 
     case NodeKind::CycleStatement:
     case NodeKind::BreakStatement:

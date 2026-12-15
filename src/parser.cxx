@@ -302,6 +302,13 @@ auto Parser::parse_pointer_type_expression() -> std::unique_ptr<ASTNode> {
 auto Parser::parse_array_type_expression() -> std::unique_ptr<ASTNode> {
   auto location_start = consume(TokenType::LSquareBracket);
 
+  if (peek().type == TokenType::RSquareBracket) {
+    consume(TokenType::RSquareBracket);
+    auto base_type = parse_type_expression();
+    return std::make_unique<SliceTypeExpression>(location_start.source_location,
+                                                 std::move(base_type));
+  }
+
   auto array_size = parse_int_expression();
   consume(TokenType::RSquareBracket);
 

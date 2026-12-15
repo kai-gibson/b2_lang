@@ -262,6 +262,11 @@ struct PrintVisitor : public Visitor {
     access.place_expr->accept(*this);
     printer.add_string_value(access.identifier);
   }
+
+  void visit(SliceTypeExpression& slice) override {
+    auto loop_stmt = printer.add_node(slice.kind());
+    slice.base_type->accept(*this);
+  }
 };
 
 #endif  // PRINT_VISITOR_H
