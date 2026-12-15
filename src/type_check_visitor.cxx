@@ -460,25 +460,46 @@ void TypeCheckVisitor::check_unary_expr(UnaryExpression* node, Type* expected) {
 
 void TypeCheckVisitor::check_address_of_expr(AddressOfExpression* node,
                                              Type* expected) {
-  if (expected->kind() != TypeKind::Pointer) {
-    throw TypeError(
-        node->source_location,
-        "Address of operator '&' returns a pointer where {} was expected",
-        expected->kind());
+  if (expected->kind() != TypeKind::Pointer &&
+      expected->kind() != TypeKind::Slice) {
+    throw TypeError(node->source_location,
+                    "Address of operator '&' returns a pointer or slice, where "
+                    "{} was expected",
+                    expected->kind());
   }
-
-  auto type_ptr = cast<PointerType>(expected);
 
   verify_place_expr(node->place_expr.get(),
                     "Cannot use address of operator '&' on");
 
   auto type_place_expr = infer_expr(node->place_expr.get());
+  Type* base_actual{};
+  Type* base_expected{};
+
+  if (expected->kind() == TypeKind::Slice) {
+    if (type_place_expr->kind() != TypeKind::Array) {
+      throw TypeError(node->source_location,
+                      "Cannot create a slice from addressing a non-array type");
+    }
+
+    auto arr = cast<ArrayType>(type_place_expr);
+    base_actual = arr->base;
+    base_expected = cast<SliceType>(expected)->base;
+  } else {
+    if (expected->kind() != TypeKind::Pointer) {
+      throw TypeError(node->source_location,
+                      "Address of operator '&' produces a pointer, but it was "
+                      "incorrectly expected to produce {}",
+                      expected->kind());
+    }
+    base_actual = type_place_expr;
+    base_expected = cast<PointerType>(expected)->base;
+  }
 
   // will need to be a deep comparison for pointers-to-pointers
-  if (type_place_expr != type_ptr->base) {
+  if (base_actual != base_expected) {
     throw TypeError(node->source_location,
                     "Expected place expression to have type {}. Got {}",
-                    type_ptr->base->kind(), type_place_expr->kind());
+                    base_expected->kind(), base_actual->kind());
   }
 
   node->resolved_type = expected;
@@ -846,7 +867,16 @@ auto TypeCheckVisitor::infer_address_of_expr(AddressOfExpression* node)
                     "Cannot use address of operator '&' on");
 
   auto base = infer_expr(node->place_expr.get());
-  auto type = context->type_interner.get_pointer(base);
+
+  // address of on an array yields a slice type
+  Type* type{};
+  if (base->kind() == TypeKind::Array) {
+    auto array = cast<ArrayType>(base);
+    type = context->type_interner.get_slice(array->base);
+  } else {
+    type = context->type_interner.get_pointer(base);
+  }
+
   node->resolved_type = type;
 
   return type;

@@ -457,9 +457,9 @@ TEST(TypeCheckTest, ChecksSliceFromAddressUnary) {
   ASSERT_EQ(slice_decl_type->base->kind(), TypeKind::Int32);
 
   auto addr_of = cast<AddressOfExpression>(slice_decl->value.get());
-  ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Pointer);
+  ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Slice);
 
-  auto addr_of_type = cast<PointerType>(addr_of->resolved_type);
+  auto addr_of_type = cast<SliceType>(addr_of->resolved_type);
   ASSERT_EQ(addr_of_type->base->kind(), TypeKind::Int32);
 }
 
@@ -478,13 +478,13 @@ TEST(TypeCheckTest, InfersSliceFromAddressUnary) {
   ASSERT_NE(slice_decl->declaration_type, nullptr);
   ASSERT_EQ(slice_decl->declaration_type->kind(), TypeKind::Slice);
 
-  auto slice_decl_type = cast<PointerType>(slice_decl->declaration_type);
+  auto slice_decl_type = cast<SliceType>(slice_decl->declaration_type);
   ASSERT_EQ(slice_decl_type->base->kind(), TypeKind::Int32);
 
   auto addr_of = cast<AddressOfExpression>(slice_decl->value.get());
   ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Slice);
 
-  auto addr_of_type = cast<PointerType>(addr_of->resolved_type);
+  auto addr_of_type = cast<SliceType>(addr_of->resolved_type);
   ASSERT_EQ(addr_of_type->base->kind(), TypeKind::Int32);
 }
 
@@ -568,8 +568,9 @@ TEST(TypeCheckTest, ThrowsOnNonPointerFromAddressUnary) {
     )");
     ASSERT_TRUE(false);
   } catch (TypeError& e) {
-    ASSERT_THAT(e.what(), HasSubstr("Address of operator '&' returns a pointer "
-                                    "where Int32 was expected"));
+    ASSERT_THAT(e.what(),
+                HasSubstr("Address of operator '&' returns a pointer or slice, "
+                          "where Int32 was expected"));
   }
 }
 
@@ -577,6 +578,15 @@ TEST(TypeCheckTest, ThrowsOnAddressOfValueExpr) {
   CHECK_STMT_THROWS(stmts, R"(ptr: *Int32 = &10)", TypeError&,
                     "Cannot use address of operator '&' on value expression: "
                     "IntLiteralExpression");
+}
+
+TEST(TypeCheckTest, ThrowsOnNonSliceArrayRef) {
+  CHECK_STMT_THROWS(stmts, R"(
+    arr = [1, 2, 3]
+    ptr: *Int32 = &arr
+  )",
+                    TypeError&,
+                    "Expected place expression to have type Int32. Got Array");
 }
 
 TEST(TypeCheckTest, ThrowsOnAddressOfInferValueExpr) {
