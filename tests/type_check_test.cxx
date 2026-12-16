@@ -824,10 +824,12 @@ TEST(TypeCheckTest, ChecksFuncArguments) {
 
   ASSERT_EQ(call_expr->arguments.size(), sum_func_type->parameters.size());
 
-  auto arg_a = cast<IntLiteralExpression>(call_expr->arguments.at(0).get());
+  auto arg_a =
+      cast<IntLiteralExpression>(call_expr->arguments.at(0).argument.get());
   ASSERT_EQ(arg_a->resolved_type, sum_func_type->parameters[0]);
 
-  auto arg_b = cast<IntLiteralExpression>(call_expr->arguments.at(1).get());
+  auto arg_b =
+      cast<IntLiteralExpression>(call_expr->arguments.at(1).argument.get());
   ASSERT_EQ(arg_b->resolved_type, sum_func_type->parameters[1]);
 }
 

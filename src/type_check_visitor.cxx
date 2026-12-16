@@ -363,7 +363,9 @@ void TypeCheckVisitor::check_func_args(FunctionCall* call,
   }
 
   for (size_t index = 0; index < target_func->parameters.size(); index++) {
-    check_expr(call->arguments.at(index).get(), target_func->parameters[index]);
+    check_expr(call->arguments.at(index).argument.get(),
+               target_func->parameters[index]);
+    call->arguments.at(index).type = target_func->parameters[index];
   }
 }
 

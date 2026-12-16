@@ -195,9 +195,17 @@ void CodegenVisitor::visit(VariableDeclarationStatement& stmt) {
   return;
 }
 
+auto CodegenVisitor::emit_value(ASTNode* node) -> llvm::Value* {
+  return nullptr;
+}
+
+/*
+ *
+ *
+ */
+
 void CodegenVisitor::visit(VariableAssignmentStatement& stmt) {
   auto place_expr = emit_address(stmt.place_expr.get());
-
   // Array literals need to turn into N getelementptr + CreateStore calls
   if (stmt.value_expr->kind() == NodeKind::ArrayLiteralExpression) {
     auto arr = cast<ArrayLiteralExpression>(stmt.value_expr.get());
@@ -476,8 +484,8 @@ void CodegenVisitor::visit(FunctionCall& funccall) {
   args.reserve(funccall.arguments.size());
 
   for (const auto& arg : funccall.arguments) {
-    if (arg->kind() == NodeKind::AddressOfExpression) {
-      auto addr_of = cast<AddressOfExpression>(arg.get());
+    if (arg.argument->kind() == NodeKind::AddressOfExpression) {
+      auto addr_of = cast<AddressOfExpression>(arg.argument.get());
       if (addr_of->place_type->kind() == TypeKind::Array) {
         auto array_type = cast<ArrayType>(addr_of->place_type);
         auto slice_type = cast<SliceType>(addr_of->resolved_type);
@@ -486,13 +494,13 @@ void CodegenVisitor::visit(FunctionCall& funccall) {
         auto* alloca = llvm_builder->CreateAlloca(slice_llvm);
 
         store_slice_from_array(alloca, slice_type, array_type->size,
-                               *arg.get());
+                               *arg.argument.get());
         args.push_back(llvm_builder->CreateLoad(slice_llvm, alloca));
         continue;
       }
     }
 
-    args.push_back(emit(*arg));
+    args.push_back(emit(*arg.argument));
   }
 
   result = llvm_builder->CreateCall(fn->getFunctionType(), fn, args);
@@ -516,10 +524,6 @@ void CodegenVisitor::visit(IfStatement& if_stmt) {
 
     auto if_then_val = emit(*if_stmt.if_then);
 
-    //// If there's a return statement in the block, skip br inst
-    // if (!llvm_builder->GetInsertBlock()->getTerminator()) {
-    //   llvm_builder->CreateBr(if_end);
-    // }
     llvm_builder->SetInsertPoint(if_else);
     emit(*if_stmt.if_else);
 

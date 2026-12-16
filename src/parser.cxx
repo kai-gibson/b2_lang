@@ -128,7 +128,7 @@ auto Parser::parse_function_call_expression(Token& name)
       std::make_unique<FunctionCall>(name.value, peek().source_location);
 
   while (peek().type != TokenType::RParen) {
-    call->arguments.push_back(parse_expression(0));
+    call->arguments.push_back(Argument{.argument = parse_expression(0)});
     if (peek().type != TokenType::RParen) consume(TokenType::Comma);
   }
 

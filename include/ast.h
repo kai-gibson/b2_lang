@@ -189,6 +189,11 @@ struct FunctionParameterStatement : public ASTNode {
   void accept(Visitor& v) override;
 };
 
+struct Argument {
+  std::unique_ptr<ASTNode> argument;
+  Type* type = nullptr;
+};
+
 struct FunctionCall : public ASTNode {
   static constexpr NodeKind KIND = NodeKind::FunctionCall;
 
@@ -196,7 +201,7 @@ struct FunctionCall : public ASTNode {
       : ASTNode(source_location, KIND), name(std::move(name)) {}
 
   std::string name;
-  std::vector<std::unique_ptr<ASTNode>> arguments;
+  std::vector<Argument> arguments;
   bool statement = false;
   void accept(Visitor& v) override;
 };

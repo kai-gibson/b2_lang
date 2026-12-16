@@ -147,7 +147,7 @@ struct PrintVisitor : public Visitor {
     auto print_node = printer.add_node("FunctionCall");
     printer.add_string_value(call.name);
 
-    for (const auto& arg : call.arguments) arg->accept(*this);
+    for (const auto& arg : call.arguments) arg.argument->accept(*this);
   }
 
   void visit(Program& program) override {

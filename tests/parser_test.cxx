@@ -533,8 +533,8 @@ TEST(ParserTest, ParsesFuncCallWithArgs) {
 
   ASSERT_EQ(call->arguments.size(), 2);
 
-  auto a = cast<IntLiteralExpression>(call->arguments.at(0).get());
-  auto b = cast<IntLiteralExpression>(call->arguments.at(1).get());
+  auto a = cast<IntLiteralExpression>(call->arguments.at(0).argument.get());
+  auto b = cast<IntLiteralExpression>(call->arguments.at(1).argument.get());
   ASSERT_EQ(a->value, 1);
   ASSERT_EQ(b->value, 2);
 }
@@ -584,7 +584,8 @@ TEST(ParserTest, ParsesUnitFuncCall) {
 
   ASSERT_EQ(change_call->arguments.size(), 1);
 
-  auto arg = cast<AddressOfExpression>(change_call->arguments.at(0).get());
+  auto arg =
+      cast<AddressOfExpression>(change_call->arguments.at(0).argument.get());
   auto arg_ref = cast<VariableExpression>(arg->place_expr.get());
 
   ASSERT_EQ(arg_ref->name, "x");

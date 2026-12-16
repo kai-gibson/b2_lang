@@ -71,6 +71,8 @@ class CodegenVisitor : public Visitor {
   void emit_array_stores(llvm::Value* target, ArrayLiteralExpression& array);
   auto emit_address(ASTNode* addr) -> llvm::Value*;
 
+  auto emit_value(ASTNode* node) -> llvm::Value*;
+
   auto emit(ASTNode& expr) -> llvm::Value*;
   void compile();
   void output_llvm(const std::string_view filename);
