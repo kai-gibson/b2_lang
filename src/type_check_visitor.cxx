@@ -187,6 +187,7 @@ void TypeCheckVisitor::visit_statement_var_assign(
     VariableAssignmentStatement* var) {
   verify_place_expr(var->place_expr.get(), "Cannot assign to");
   auto type_place_expr = infer_expr(var->place_expr.get());
+  var->assignment_type = type_place_expr;
 
   check_expr(var->value_expr.get(), type_place_expr);
 }
@@ -472,6 +473,8 @@ void TypeCheckVisitor::check_address_of_expr(AddressOfExpression* node,
                     "Cannot use address of operator '&' on");
 
   auto type_place_expr = infer_expr(node->place_expr.get());
+  node->place_type = type_place_expr;
+
   Type* base_actual{};
   Type* base_expected{};
 
@@ -603,16 +606,19 @@ void TypeCheckVisitor::check_dot_access_expr(DotAccessExpression* node,
                     "Cannot use dot access operator '.' on");
 
   auto place_type = infer_expr(node->place_expr.get());
-  if (place_type->kind() == TypeKind::Array) {
+  if (place_type->kind() == TypeKind::Array ||
+      place_type->kind() == TypeKind::Slice) {
     if (node->identifier == "length") {
       node->resolved_type = context->type_interner.get_int64();
       node->place_type = place_type;
+
       if (expected != node->resolved_type) {
         throw TypeError(
             node->source_location,
             "Expected {}, got {} in dot access expression on an array operand",
             expected->kind(), node->resolved_type->kind());
       }
+      return;
     }
 
     throw TypeError(node->source_location, "Unknown field \"{}\" for type {}",
@@ -867,6 +873,7 @@ auto TypeCheckVisitor::infer_address_of_expr(AddressOfExpression* node)
                     "Cannot use address of operator '&' on");
 
   auto base = infer_expr(node->place_expr.get());
+  node->place_type = base;
 
   // address of on an array yields a slice type
   Type* type{};
@@ -981,7 +988,8 @@ auto TypeCheckVisitor::infer_dot_access_expr(DotAccessExpression* node)
                     "Cannot use dot access operator '.' on");
 
   auto place_type = infer_expr(node->place_expr.get());
-  if (place_type->kind() == TypeKind::Array) {
+  if (place_type->kind() == TypeKind::Array ||
+      place_type->kind() == TypeKind::Slice) {
     if (node->identifier == "length") {
       node->place_type = place_type;
       node->resolved_type = context->type_interner.get_int64();

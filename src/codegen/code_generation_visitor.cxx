@@ -98,7 +98,7 @@ auto CodegenVisitor::get_llvm_type(SourceLocation source_location, Type* type)
           llvm::PointerType::getUnqual(*llvm_context),
           llvm::Type::getInt64Ty(*llvm_context)};
 
-      return llvm::StructType::create(members);
+      return llvm::StructType::get(*llvm_context, members);
     }
 
     case TypeKind::String:
@@ -137,6 +137,19 @@ void CodegenVisitor::output_llvm(const std::string_view filename) {
   }
 }
 
+void CodegenVisitor::store_slice_from_array(llvm::Value* slice_alloca,
+                                            SliceType* slice_type,
+                                            uint64_t size, ASTNode& value) {
+  auto value_addr = emit(value);
+  auto llvm_type = get_llvm_type(value.source_location, slice_type);
+
+  auto ptr = llvm_builder->CreateStructGEP(llvm_type, slice_alloca, 0);
+  auto len = llvm_builder->CreateStructGEP(llvm_type, slice_alloca, 1);
+
+  llvm_builder->CreateStore(value_addr, ptr);
+  llvm_builder->CreateStore(llvm_builder->getInt64(size), len);
+}
+
 void CodegenVisitor::visit(VariableDeclarationStatement& stmt) {
   auto* exists = named_values[stmt.name];
   if (exists) {
@@ -162,6 +175,19 @@ void CodegenVisitor::visit(VariableDeclarationStatement& stmt) {
     return;
   }
 
+  if (stmt.declaration_type->kind() == TypeKind::Slice) {
+    auto slice = cast<SliceType>(stmt.declaration_type);
+    if (stmt.value->kind() == NodeKind::AddressOfExpression) {
+      auto addr_of = cast<AddressOfExpression>(stmt.value.get());
+
+      if (addr_of->place_type->kind() == TypeKind::Array) {
+        auto array = cast<ArrayType>(addr_of->place_type);
+        store_slice_from_array(alloca, slice, array->size, *stmt.value.get());
+        return;
+      }
+    }
+  }
+
   auto r = emit(*stmt.value);
 
   llvm_builder->CreateStore(r, alloca);
@@ -178,6 +204,20 @@ void CodegenVisitor::visit(VariableAssignmentStatement& stmt) {
     emit_array_stores(place_expr, *arr);
 
     return;
+  }
+
+  if (stmt.assignment_type->kind() == TypeKind::Slice) {
+    auto slice = cast<SliceType>(stmt.assignment_type);
+    if (stmt.value_expr->kind() == NodeKind::AddressOfExpression) {
+      auto addr_of = cast<AddressOfExpression>(stmt.value_expr.get());
+
+      if (addr_of->place_type->kind() == TypeKind::Array) {
+        auto array = cast<ArrayType>(addr_of->place_type);
+        store_slice_from_array(place_expr, slice, array->size,
+                               *stmt.value_expr.get());
+        return;
+      }
+    }
   }
 
   auto value_expr = emit(*stmt.value_expr);
@@ -435,7 +475,25 @@ void CodegenVisitor::visit(FunctionCall& funccall) {
   std::vector<llvm::Value*> args;
   args.reserve(funccall.arguments.size());
 
-  for (const auto& arg : funccall.arguments) args.push_back(emit(*arg));
+  for (const auto& arg : funccall.arguments) {
+    if (arg->kind() == NodeKind::AddressOfExpression) {
+      auto addr_of = cast<AddressOfExpression>(arg.get());
+      if (addr_of->place_type->kind() == TypeKind::Array) {
+        auto array_type = cast<ArrayType>(addr_of->place_type);
+        auto slice_type = cast<SliceType>(addr_of->resolved_type);
+        auto slice_llvm = get_llvm_type(addr_of->source_location, slice_type);
+
+        auto* alloca = llvm_builder->CreateAlloca(slice_llvm);
+
+        store_slice_from_array(alloca, slice_type, array_type->size,
+                               *arg.get());
+        args.push_back(llvm_builder->CreateLoad(slice_llvm, alloca));
+        continue;
+      }
+    }
+
+    args.push_back(emit(*arg));
+  }
 
   result = llvm_builder->CreateCall(fn->getFunctionType(), fn, args);
 }
@@ -657,9 +715,21 @@ void CodegenVisitor::visit(ArrayAccessExpression& access) {
 
 void CodegenVisitor::visit(DotAccessExpression& access) {
   if (access.identifier == "length" &&
-      access.place_type->kind() == TypeKind::Array) {
-    auto array_type = cast<ArrayType>(access.place_type);
-    result = llvm_builder->getInt64(array_type->size);
+      (access.place_type->kind() == TypeKind::Array ||
+       access.place_type->kind() == TypeKind::Slice)) {
+    if (access.place_type->kind() == TypeKind::Array) {
+      auto array_type = cast<ArrayType>(access.place_type);
+      result = llvm_builder->getInt64(array_type->size);
+      return;
+    } else {
+      auto slice = cast<SliceType>(access.place_type);
+      auto place_addr = emit_address(access.place_expr.get());
+      auto gep = llvm_builder->CreateStructGEP(
+          get_llvm_type(access.source_location, slice), place_addr, 1);
+      result =
+          llvm_builder->CreateLoad(llvm::Type::getInt64Ty(*llvm_context), gep);
+      return;
+    }
   } else {
     throw CodegenError(access.source_location,
                        "Only array.length is implemented so far");

@@ -250,7 +250,7 @@ struct SliceType : public Type {
   static constexpr TypeKind KIND = TypeKind::Slice;
   SliceType(Type* base) : Type(KIND), base(base) {}
 
-  Type* base;
+  Type* base{};
 
  protected:
   [[nodiscard]] auto hash_fields() const -> size_t override {

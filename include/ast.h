@@ -332,6 +332,7 @@ struct AddressOfExpression : public ASTNode {
       : ASTNode(source_location, KIND), place_expr(std::move(place_expr)) {}
 
   std::unique_ptr<ASTNode> place_expr;
+  Type* place_type{};
   Type* resolved_type{};
   void accept(Visitor& v) override;
 };

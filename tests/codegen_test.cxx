@@ -567,3 +567,24 @@ TEST(CodegenTest, ProducesMatrix) {
   RUN(output, program);
   ASSERT_EQ(output, 15);
 }
+
+TEST(CodegenTest, ProducesLengthOnSlices) {
+  constexpr auto program = R"(
+    func length(slice: []Int32) -> Int64
+      return slice.length 
+    end
+    
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+      slice = &array
+      another_slice = slice
+    
+      show slice.length + length(&array) + length(another_slice)
+      return 0
+    end
+  )";
+
+  RUN_OUTPUT(output, str_output, program);
+  ASSERT_EQ(str_output, "24\n");
+  ASSERT_EQ(output, 0);
+}
