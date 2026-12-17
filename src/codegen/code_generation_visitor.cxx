@@ -164,45 +164,12 @@ void CodegenVisitor::visit(VariableDeclarationStatement& stmt) {
   }
 
   auto type = get_llvm_type(stmt.source_location, stmt.declaration_type);
-  auto* alloca = llvm_builder->CreateAlloca(type, nullptr, stmt.name);
+  auto* alloca = create_alloca(type, nullptr, stmt.name);
   named_values[stmt.name] = alloca;
 
-  // Array literals need to turn into N getelementptr + CreateStore calls
-  if (stmt.value->kind() == NodeKind::ArrayLiteralExpression) {
-    auto arr = cast<ArrayLiteralExpression>(stmt.value.get());
-    emit_array_stores(alloca, *arr);
-
-    return;
-  }
-
-  if (stmt.declaration_type->kind() == TypeKind::Slice) {
-    auto slice = cast<SliceType>(stmt.declaration_type);
-    if (stmt.value->kind() == NodeKind::AddressOfExpression) {
-      auto addr_of = cast<AddressOfExpression>(stmt.value.get());
-
-      if (addr_of->place_type->kind() == TypeKind::Array) {
-        auto array = cast<ArrayType>(addr_of->place_type);
-        store_slice_from_array(alloca, slice, array->size, *stmt.value.get());
-        return;
-      }
-    }
-  }
-
-  auto r = emit(*stmt.value);
-
-  llvm_builder->CreateStore(r, alloca);
-  result = r;
+  emit_and_store(stmt.declaration_type, stmt.value.get(), alloca);
   return;
 }
-
-auto CodegenVisitor::emit_value(ASTNode* node) -> llvm::Value* {
-  return nullptr;
-}
-
-/*
- *
- *
- */
 
 void CodegenVisitor::visit(VariableAssignmentStatement& stmt) {
   auto place_expr = emit_address(stmt.place_expr.get());
@@ -214,22 +181,7 @@ void CodegenVisitor::visit(VariableAssignmentStatement& stmt) {
     return;
   }
 
-  if (stmt.assignment_type->kind() == TypeKind::Slice) {
-    auto slice = cast<SliceType>(stmt.assignment_type);
-    if (stmt.value_expr->kind() == NodeKind::AddressOfExpression) {
-      auto addr_of = cast<AddressOfExpression>(stmt.value_expr.get());
-
-      if (addr_of->place_type->kind() == TypeKind::Array) {
-        auto array = cast<ArrayType>(addr_of->place_type);
-        store_slice_from_array(place_expr, slice, array->size,
-                               *stmt.value_expr.get());
-        return;
-      }
-    }
-  }
-
-  auto value_expr = emit(*stmt.value_expr);
-  result = llvm_builder->CreateStore(value_expr, place_expr);
+  emit_and_store(stmt.assignment_type, stmt.value_expr.get(), place_expr);
   return;
 }
 
@@ -439,8 +391,7 @@ void CodegenVisitor::visit(FunctionDeclaration& func_declaration) {
     auto arg = func->getArg(index);
     arg->setName(param->name);
 
-    auto alloca = llvm_builder->CreateAlloca(arg->getType(), nullptr,
-                                             param->name + ".addr");
+    auto alloca = create_alloca(arg->getType(), nullptr, param->name + ".addr");
     llvm_builder->CreateStore(arg, alloca);
 
     this->named_values[param->name] = alloca;
@@ -484,23 +435,20 @@ void CodegenVisitor::visit(FunctionCall& funccall) {
   args.reserve(funccall.arguments.size());
 
   for (const auto& arg : funccall.arguments) {
-    if (arg.argument->kind() == NodeKind::AddressOfExpression) {
-      auto addr_of = cast<AddressOfExpression>(arg.argument.get());
-      if (addr_of->place_type->kind() == TypeKind::Array) {
-        auto array_type = cast<ArrayType>(addr_of->place_type);
-        auto slice_type = cast<SliceType>(addr_of->resolved_type);
-        auto slice_llvm = get_llvm_type(addr_of->source_location, slice_type);
+    llvm::Value* value = nullptr;
 
-        auto* alloca = llvm_builder->CreateAlloca(slice_llvm);
+    // aggregates need a temporary allocated
+    if (is_aggregate_type(arg.type)) {
+      auto llvm_type = get_llvm_type(arg.argument->source_location, arg.type);
+      auto tmp = create_alloca(llvm_type, nullptr, "agg.tmp");
 
-        store_slice_from_array(alloca, slice_type, array_type->size,
-                               *arg.argument.get());
-        args.push_back(llvm_builder->CreateLoad(slice_llvm, alloca));
-        continue;
-      }
+      emit_aggregate(arg.argument.get(), tmp);
+      value = llvm_builder->CreateLoad(llvm_type, tmp);
+    } else {
+      value = emit(*arg.argument);
     }
 
-    args.push_back(emit(*arg.argument));
+    args.push_back(value);
   }
 
   result = llvm_builder->CreateCall(fn->getFunctionType(), fn, args);
@@ -648,7 +596,7 @@ void CodegenVisitor::visit(FunctionParameterStatement& param) {
   }
 
   auto type = get_llvm_type(param.source_location, param.type);
-  auto* alloca = llvm_builder->CreateAlloca(type, nullptr, param.name);
+  auto* alloca = create_alloca(type, nullptr, param.name);
 
   named_values[param.name] = alloca;
   result = alloca;
@@ -738,4 +686,106 @@ void CodegenVisitor::visit(DotAccessExpression& access) {
     throw CodegenError(access.source_location,
                        "Only array.length is implemented so far");
   }
+}
+
+bool is_aggregate_type(Type* type) {
+  switch (type->kind()) {
+    case TypeKind::Array:
+    case TypeKind::Slice:
+      return true;
+    default:
+      return false;
+  }
+}
+
+void CodegenVisitor::emit_and_store(Type* value_type, ASTNode* node,
+                                    llvm::Value* destination) {
+  if (is_aggregate_type(value_type)) {
+    emit_aggregate(node, destination);
+  } else {
+    auto value = emit(*node);
+    llvm_builder->CreateStore(value, destination);
+  }
+}
+
+void CodegenVisitor::emit_aggregate(ArrayLiteralExpression* node,
+                                    llvm::Value* destination) {
+  for (size_t index = 0; index < node->elements.size(); index++) {
+    auto& element = node->elements.at(index);
+    auto llvm_index =
+        llvm::ConstantInt::get(llvm::Type::getInt64Ty(*llvm_context), index);
+
+    auto gep = llvm_builder->CreateInBoundsGEP(
+        get_llvm_type(node->source_location, node->array_type), destination,
+        {llvm_builder->getInt64(0), llvm_index});
+
+    emit_and_store(node->element_type, element.get(), gep);
+  }
+}
+
+void CodegenVisitor::emit_aggregate(AddressOfExpression* node,
+                                    llvm::Value* destination) {
+  if (node->resolved_type->kind() != TypeKind::Slice) {
+    throw CodegenError(
+        node->source_location,
+        "Attempt to emit aggregate codegen on non-aggregate type: {}",
+        node->resolved_type->kind());
+  }
+
+  if (node->place_type->kind() != TypeKind::Array) {
+    throw CodegenError(node->source_location,
+                       "Attempt to emit slice aggregate by using address "
+                       "operator on non-aggregate type {}",
+                       node->place_type->kind());
+  }
+
+  auto value_addr = emit_address(node->place_expr.get());
+  auto llvm_type = get_llvm_type(node->source_location, node->resolved_type);
+  auto array_type = cast<ArrayType>(node->place_type);
+
+  auto ptr = llvm_builder->CreateStructGEP(llvm_type, destination, 0);
+  auto len = llvm_builder->CreateStructGEP(llvm_type, destination, 1);
+
+  llvm_builder->CreateStore(value_addr, ptr);
+  llvm_builder->CreateStore(llvm_builder->getInt64(array_type->size), len);
+}
+
+void CodegenVisitor::emit_aggregate(VariableExpression* node,
+                                    llvm::Value* destination) {
+  auto var_alloca = emit_address(node);
+  auto type = get_llvm_type(node->source_location, node->resolved_type);
+  auto& data_layout = llvm_module->getDataLayout();
+  auto alignment = data_layout.getABITypeAlign(type);
+  auto size = data_layout.getTypeAllocSize(type);
+
+  llvm_builder->CreateMemCpy(destination, alignment, var_alloca, alignment,
+                             size);
+}
+
+void CodegenVisitor::emit_aggregate(ASTNode* node, llvm::Value* destination) {
+  switch (node->kind()) {
+    case NodeKind::ArrayLiteralExpression:
+      emit_aggregate(cast<ArrayLiteralExpression>(node), destination);
+      break;
+    case NodeKind::AddressOfExpression:
+      emit_aggregate(cast<AddressOfExpression>(node), destination);
+      break;
+    case NodeKind::VariableExpression:
+      emit_aggregate(cast<VariableExpression>(node), destination);
+      break;
+    default:
+      throw CodegenError(node->source_location,
+                         "Attempt to emit aggregate from node of kind {}",
+                         node->kind());
+  }
+}
+
+/// Creates an alloca in the entry block of the current function
+auto CodegenVisitor::create_alloca(llvm::Type* type, llvm::Value* array_size,
+                                   const llvm::Twine& name)
+    -> llvm::AllocaInst* {
+  llvm::IRBuilder<> temp_builder(&current_function->getEntryBlock(),
+                                 current_function->getEntryBlock().begin());
+
+  return temp_builder.CreateAlloca(type, array_size, name);
 }
