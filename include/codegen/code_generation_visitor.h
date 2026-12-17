@@ -68,9 +68,6 @@ class CodegenVisitor : public Visitor {
   void visit(DotAccessExpression& access) override;
   void visit(SliceTypeExpression& slice) override;
 
-  void store_slice_from_array(llvm::Value* slice_alloca, SliceType* slice_type,
-                              uint64_t size, ASTNode& value);
-
   void emit_and_store(Type* value_type, ASTNode* node,
                       llvm::Value* destination);
   void emit_aggregate(ASTNode* node, llvm::Value* destination);
@@ -78,20 +75,18 @@ class CodegenVisitor : public Visitor {
   void emit_aggregate(AddressOfExpression* node, llvm::Value* destination);
   void emit_aggregate(VariableExpression* node, llvm::Value* destination);
 
-  void emit_array_stores(llvm::Value* target, ArrayLiteralExpression& array);
   auto emit_address(ASTNode* addr) -> llvm::Value*;
-
-  auto emit_value(ASTNode* node) -> llvm::Value*;
-
-  auto emit(ASTNode& expr) -> llvm::Value*;
-  void compile();
-  void output_llvm(const std::string_view filename);
-  auto get_llvm_type(SourceLocation source_location, Type* type) -> llvm::Type*;
-
   auto emit_array_access_address(ArrayAccessExpression* access) -> llvm::Value*;
+  auto emit_value(ASTNode* node) -> llvm::Value*;
+  auto emit(ASTNode& expr) -> llvm::Value*;
 
+  // llvm helpers
   auto create_alloca(llvm::Type* type, llvm::Value* array_size = nullptr,
                      const llvm::Twine& name = "") -> llvm::AllocaInst*;
+
+  auto get_llvm_type(SourceLocation source_location, Type* type) -> llvm::Type*;
+  void compile();
+  void output_llvm(const std::string_view filename);
 
   std::unique_ptr<llvm::LLVMContext> llvm_context;
   std::unique_ptr<llvm::Module> llvm_module;

@@ -137,19 +137,6 @@ void CodegenVisitor::output_llvm(const std::string_view filename) {
   }
 }
 
-void CodegenVisitor::store_slice_from_array(llvm::Value* slice_alloca,
-                                            SliceType* slice_type,
-                                            uint64_t size, ASTNode& value) {
-  auto value_addr = emit(value);
-  auto llvm_type = get_llvm_type(value.source_location, slice_type);
-
-  auto ptr = llvm_builder->CreateStructGEP(llvm_type, slice_alloca, 0);
-  auto len = llvm_builder->CreateStructGEP(llvm_type, slice_alloca, 1);
-
-  llvm_builder->CreateStore(value_addr, ptr);
-  llvm_builder->CreateStore(llvm_builder->getInt64(size), len);
-}
-
 void CodegenVisitor::visit(VariableDeclarationStatement& stmt) {
   auto* exists = named_values[stmt.name];
   if (exists) {
@@ -173,14 +160,6 @@ void CodegenVisitor::visit(VariableDeclarationStatement& stmt) {
 
 void CodegenVisitor::visit(VariableAssignmentStatement& stmt) {
   auto place_expr = emit_address(stmt.place_expr.get());
-  // Array literals need to turn into N getelementptr + CreateStore calls
-  if (stmt.value_expr->kind() == NodeKind::ArrayLiteralExpression) {
-    auto arr = cast<ArrayLiteralExpression>(stmt.value_expr.get());
-    emit_array_stores(place_expr, *arr);
-
-    return;
-  }
-
   emit_and_store(stmt.assignment_type, stmt.value_expr.get(), place_expr);
   return;
 }
@@ -624,28 +603,6 @@ auto CodegenVisitor::emit_address(ASTNode* node) -> llvm::Value* {
     default:
       throw CodegenError(node->source_location,
                          "Expression is not an addressable space");
-  }
-}
-
-void CodegenVisitor::emit_array_stores(llvm::Value* target,
-                                       ArrayLiteralExpression& array) {
-  // expand array literals into multiple stores plus getelementptr's
-  for (size_t index = 0; index < array.elements.size(); index++) {
-    auto& element = array.elements.at(index);
-    auto llvm_index =
-        llvm::ConstantInt::get(llvm::Type::getInt64Ty(*llvm_context), index);
-
-    auto gep = llvm_builder->CreateInBoundsGEP(
-        get_llvm_type(array.source_location, array.array_type), target,
-        {llvm_builder->getInt64(0), llvm_index});
-
-    if (element->kind() == NodeKind::ArrayLiteralExpression) {
-      auto nested_array = cast<ArrayLiteralExpression>(element.get());
-      emit_array_stores(gep, *nested_array);
-    } else {
-      auto value = emit(*element);
-      llvm_builder->CreateStore(value, gep);
-    }
   }
 }
 
