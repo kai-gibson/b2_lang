@@ -1,98 +1,94 @@
-#include "parser.h"
-
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include "ast.h"
+#include "ast_rewrite.h"
 #include "compile_error.h"
 #include "node.h"
 
 TEST(ParserTest, ParsesIntLiteralVarAssignment) {
-  Node root;
-  ASSERT_NO_FATAL_FAILURE(parse_simple_expression("x = 1234", root));
-  auto decl = cast<VariableDeclarationStatement>(root.get());
-  auto value = cast<IntLiteralExpression>(decl->value.get());
+  StmtNode root;
+  ASSERT_NO_FATAL_FAILURE(parse_statement("x = 1234", root));
+  auto decl = cast_stmt<VariableDeclarationStmt>(root.get());
+  auto value = cast_expr<IntLiteralExpr>(decl->value.get());
 
   ASSERT_EQ(value->value, 1234);
   EXPECT_EQ(decl->name, "x");
 }
 
 TEST(ParserTest, ParsesFloatLiteralVarAssignment) {
-  Node root;
-  ASSERT_NO_FATAL_FAILURE(parse_simple_expression("x = 35.131", root));
-  auto decl = cast<VariableDeclarationStatement>(root.get());
-
-  auto value = cast<FloatLiteralExpression>(decl->value.get());
+  StmtNode root;
+  ASSERT_NO_FATAL_FAILURE(parse_statement("x = 35.131", root));
+  auto decl = cast_stmt<VariableDeclarationStmt>(root.get());
+  auto value = cast_expr<FloatLiteralExpr>(decl->value.get());
 
   ASSERT_FLOAT_EQ(value->value, 35.131);
   EXPECT_EQ(decl->name, "x");
 }
 
 TEST(ParserTest, ParsesIntAdditionVarAssignment) {
-  Node root;
-  ASSERT_NO_FATAL_FAILURE(parse_simple_expression("x = 123 + 321", root));
+  StmtNode root;
+  ASSERT_NO_FATAL_FAILURE(parse_statement("x = 123 + 321", root));
 
-  auto decl = cast<VariableDeclarationStatement>(root.get());
-
-  auto value = cast<BinaryExpression>(decl->value.get());
+  auto decl = cast_stmt<VariableDeclarationStmt>(root.get());
+  auto value = cast_expr<BinaryExpr>(decl->value.get());
 
   ASSERT_EQ(value->op, BinaryOperation::Add);
 
-  auto left = cast<IntLiteralExpression>(value->lhs.get());
-  auto right = cast<IntLiteralExpression>(value->rhs.get());
+  auto left = cast_expr<IntLiteralExpr>(value->lhs.get());
+  auto right = cast_expr<IntLiteralExpr>(value->rhs.get());
 
   ASSERT_EQ(left->value, 123);
   EXPECT_EQ(right->value, 321);
 }
 
 TEST(ParserTest, ParsesFloatAdditionVarAssignment) {
-  Node root;
-  ASSERT_NO_FATAL_FAILURE(parse_simple_expression("x = 1.23 + 2.34", root));
-  auto decl = cast<VariableDeclarationStatement>(root.get());
+  StmtNode root;
+  ASSERT_NO_FATAL_FAILURE(parse_statement("x = 1.23 + 2.34", root));
+  auto decl = cast_stmt<VariableDeclarationStmt>(root.get());
 
-  auto value = cast<BinaryExpression>(decl->value.get());
+  auto value = cast_expr<BinaryExpr>(decl->value.get());
   ASSERT_EQ(value->op, BinaryOperation::Add);
 
-  auto left = cast<FloatLiteralExpression>(value->lhs.get());
-  auto right = cast<FloatLiteralExpression>(value->rhs.get());
+  auto left = cast_expr<FloatLiteralExpr>(value->lhs.get());
+  auto right = cast_expr<FloatLiteralExpr>(value->rhs.get());
 
   ASSERT_FLOAT_EQ(left->value, 1.23);
   EXPECT_FLOAT_EQ(right->value, 2.34);
 }
 
-TEST(ParserTest, ParsesShowStatement) {
-  Node root;
-  ASSERT_NO_FATAL_FAILURE(parse_simple_expression("show 123", root));
-  auto show = cast<ShowStatement>(root.get());
+TEST(ParserTest, ParsesShowStmt) {
+  StmtNode root;
+  ASSERT_NO_FATAL_FAILURE(parse_statement("show 123", root));
+  auto show = cast_stmt<ShowStmt>(root.get());
 
-  auto value = cast<IntLiteralExpression>(show->expr.get());
+  auto value = cast_expr<IntLiteralExpr>(show->expr.get());
 
   ASSERT_EQ(value->value, 123);
 }
 
-TEST(ParserTest, ParsesSetStatement) {
+TEST(ParserTest, ParsesSetStmt) {
   Nodes stmts;
   ASSERT_NO_FATAL_FAILURE(parse_statements("x = 10\nset x = 12", stmts));
   ASSERT_EQ(stmts.size(), 2);
 
-  auto assign = cast<VariableAssignmentStatement>(stmts.at(1).get());
-  auto place_expr = cast<VariableExpression>(assign->place_expr.get());
-  auto value_expr = cast<IntLiteralExpression>(assign->value_expr.get());
+  auto assign = cast_stmt<VariableAssignmentStmt>(stmts.at(1).get());
+  auto place_expr = cast_expr<VariableExpr>(assign->place_expr.get());
+  auto value_expr = cast_expr<IntLiteralExpr>(assign->value_expr.get());
 
   ASSERT_EQ(place_expr->name, "x");
   EXPECT_EQ(value_expr->value, 12);
 }
 
 TEST(ParserTest, ParsesMultiplication) {
-  Node expr;
-  ASSERT_NO_FATAL_FAILURE(parse_simple_expression("x = 10 * 20", expr));
-  auto assign = cast<VariableDeclarationStatement>(expr.get());
+  StmtNode stmt;
+  ASSERT_NO_FATAL_FAILURE(parse_statement("x = 10 * 20", stmt));
+  auto assign = cast_stmt<VariableDeclarationStmt>(stmt.get());
 
-  auto mult = cast<BinaryExpression>(assign->value.get());
+  auto mult = cast_expr<BinaryExpr>(assign->value.get());
   ASSERT_EQ(mult->op, BinaryOperation::Multiply);
 
-  auto left = cast<IntLiteralExpression>(mult->lhs.get());
-  auto right = cast<IntLiteralExpression>(mult->rhs.get());
+  auto left = cast_expr<IntLiteralExpr>(mult->lhs.get());
+  auto right = cast_expr<IntLiteralExpr>(mult->rhs.get());
 
   ASSERT_EQ(assign->name, "x");
   EXPECT_EQ(left->value, 10);
@@ -100,14 +96,14 @@ TEST(ParserTest, ParsesMultiplication) {
 }
 
 TEST(ParserTest, ParsesDivision) {
-  PARSE_EXPR(expr, "x = 10 / 20");
+  PARSE_STMT(expr, "x = 10 / 20");
 
-  auto assign = cast<VariableDeclarationStatement>(expr.get());
+  auto assign = cast_stmt<VariableDeclarationStmt>(expr.get());
 
-  auto div = cast<BinaryExpression>(assign->value.get());
+  auto div = cast_expr<BinaryExpr>(assign->value.get());
   ASSERT_EQ(div->op, BinaryOperation::Divide);
-  auto left = cast<IntLiteralExpression>(div->lhs.get());
-  auto right = cast<IntLiteralExpression>(div->rhs.get());
+  auto left = cast_expr<IntLiteralExpr>(div->lhs.get());
+  auto right = cast_expr<IntLiteralExpr>(div->rhs.get());
 
   ASSERT_EQ(assign->name, "x");
   EXPECT_EQ(left->value, 10);
@@ -119,78 +115,78 @@ TEST(ParserTest, ParsesVariableIncrement) {
   ASSERT_NO_FATAL_FAILURE(parse_statements("x = 12\nset x = x * 2", stmts));
   ASSERT_EQ(stmts.size(), 2);
 
-  auto declare = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto declare = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
 
   ASSERT_EQ(declare->name, "x");
-  auto value = cast<IntLiteralExpression>(declare->value.get())->value;
+  auto value = cast_expr<IntLiteralExpr>(declare->value.get())->value;
 
   ASSERT_EQ(value, 12);
 
-  auto assign = cast<VariableAssignmentStatement>(stmts.at(1).get());
-  auto place_expr = cast<VariableExpression>(assign->place_expr.get());
-  auto add_value_expr = cast<BinaryExpression>(assign->value_expr.get());
+  auto assign = cast_stmt<VariableAssignmentStmt>(stmts.at(1).get());
+  auto place_expr = cast_expr<VariableExpr>(assign->place_expr.get());
+  auto add_value_expr = cast_expr<BinaryExpr>(assign->value_expr.get());
   ASSERT_EQ(place_expr->name, "x");
 
-  auto left = cast<VariableExpression>(add_value_expr->lhs.get());
-  auto right = cast<IntLiteralExpression>(add_value_expr->rhs.get());
+  auto left = cast_expr<VariableExpr>(add_value_expr->lhs.get());
+  auto right = cast_expr<IntLiteralExpr>(add_value_expr->rhs.get());
 
   ASSERT_EQ(left->name, "x");
   ASSERT_EQ(right->value, 2);
 }
 
 TEST(ParserTest, ParsesTypedVariableDeclaration) {
-  PARSE_EXPR(node, "x: Int32 = 1234");
-  ASSERT_NO_FATAL_FAILURE(parse_simple_expression("x: Int32 = 1234", node));
+  PARSE_STMT(node, "x: Int32 = 1234");
+  ASSERT_NO_FATAL_FAILURE(parse_statement("x: Int32 = 1234", node));
 
-  auto decl = cast<VariableDeclarationStatement>(node.get());
+  auto decl = cast_stmt<VariableDeclarationStmt>(node.get());
 
   ASSERT_EQ(decl->name, "x");
   ASSERT_NE(decl->type_identifier, nullptr);
 
-  auto type = cast<TypeExpression>(decl->type_identifier.get());
+  auto type = cast_expr<TypeExpr>(decl->type_identifier.get());
   ASSERT_EQ(type->name, "Int32");
 }
 
-TEST(ParserTest, ParsesParenExpression) {
-  PARSE_EXPR(root, "x = 5 * (2 + 3)");
+TEST(ParserTest, ParsesParenExpr) {
+  PARSE_STMT(root, "x = 5 * (2 + 3)");
 
-  auto decl = cast<VariableDeclarationStatement>(root.get());
+  auto decl = cast_stmt<VariableDeclarationStmt>(root.get());
   ASSERT_EQ(decl->name, "x");
 
-  auto mult = cast<BinaryExpression>(decl->value.get());
+  auto mult = cast_expr<BinaryExpr>(decl->value.get());
   ASSERT_EQ(mult->op, BinaryOperation::Multiply);
 
-  auto left_mult = cast<IntLiteralExpression>(mult->lhs.get());
+  auto left_mult = cast_expr<IntLiteralExpr>(mult->lhs.get());
   ASSERT_EQ(left_mult->value, 5);
 
-  auto add = cast<BinaryExpression>(mult->rhs.get());
+  auto add = cast_expr<BinaryExpr>(mult->rhs.get());
   ASSERT_EQ(add->op, BinaryOperation::Add);
 
-  auto left_add = cast<IntLiteralExpression>(add->lhs.get());
+  auto left_add = cast_expr<IntLiteralExpr>(add->lhs.get());
   EXPECT_EQ(left_add->value, 2);
 
-  auto right_add = cast<IntLiteralExpression>(add->rhs.get());
+  auto right_add = cast_expr<IntLiteralExpr>(add->rhs.get());
   EXPECT_EQ(right_add->value, 3);
 }
 
 TEST(ParserTest, ParsesMultAddOrder) {
-  PARSE_EXPR(root, "x = 2 + 3 * 4");
-  auto decl = cast<VariableDeclarationStatement>(root.get());
+  PARSE_STMT(root, "x = 2 + 3 * 4");
+  auto decl = cast_stmt<VariableDeclarationStmt>(root.get());
   ASSERT_EQ(decl->name, "x");
 
-  auto add = cast<BinaryExpression>(decl->value.get());
+  auto add = cast_expr<BinaryExpr>(decl->value.get());
   ASSERT_EQ(add->op, BinaryOperation::Add);
 
-  auto left_add = cast<IntLiteralExpression>(add->lhs.get());
+  auto left_add = cast_expr<IntLiteralExpr>(add->lhs.get());
   ASSERT_EQ(left_add->value, 2);
 
-  auto mult = cast<BinaryExpression>(add->rhs.get());
+  auto mult = cast_expr<BinaryExpr>(add->rhs.get());
   ASSERT_EQ(mult->op, BinaryOperation::Multiply);
 
-  auto mult_left = cast<IntLiteralExpression>(mult->lhs.get());
+  auto mult_left = cast_expr<IntLiteralExpr>(mult->lhs.get());
   ASSERT_EQ(mult_left->value, 3);
 
-  auto mult_right = cast<IntLiteralExpression>(mult->rhs.get());
+  auto mult_right = cast_expr<IntLiteralExpr>(mult->rhs.get());
   ASSERT_EQ(mult_right->value, 4);
 }
 
@@ -209,23 +205,23 @@ TEST(ParserTest, ParsesSimpleFunction) {
   parse_functions(program, nodes);
   ASSERT_EQ(nodes.size(), 2);
 
-  auto one = cast<FunctionDeclaration>(nodes.at(0).get());
+  auto one = cast_stmt<FunctionDeclarationStmt>(nodes.at(0).get());
   ASSERT_EQ(one->name, "one");
 
-  auto stmts = cast<BlockStatement>(one->statements.get());
+  auto stmts = cast_stmt<BlockStmt>(one->statements.get());
   ASSERT_EQ(stmts->statements.size(), 1);
 
-  auto ret_unit = cast<ReturnStatement>(stmts->statements.at(0).get());
+  auto ret_unit = cast_stmt<ReturnStmt>(stmts->statements.at(0).get());
   ASSERT_EQ(ret_unit->expr, nullptr);
 
-  auto main = cast<FunctionDeclaration>(nodes.at(1).get());
+  auto main = cast_stmt<FunctionDeclarationStmt>(nodes.at(1).get());
   ASSERT_EQ(main->name, "main");
 
-  auto main_block = cast<BlockStatement>(main->statements.get());
+  auto main_block = cast_stmt<BlockStmt>(main->statements.get());
   ASSERT_EQ(main_block->statements.size(), 1);
 
-  auto ret_call = cast<ReturnStatement>(main_block->statements.at(0).get());
-  auto int_lit = cast<IntLiteralExpression>(ret_call->expr.get());
+  auto ret_call = cast_stmt<ReturnStmt>(main_block->statements.at(0).get());
+  auto int_lit = cast_expr<IntLiteralExpr>(ret_call->expr.get());
   ASSERT_EQ(int_lit->value, 33);
 }
 
@@ -235,7 +231,7 @@ using ::testing::HasSubstr;
 // negative cases
 TEST(ParserTest, ThrowsOnUnclosedParenthesis) {
   try {
-    PARSE_EXPR(root, "x = 10 * (2 + 3");
+    PARSE_STMT(root, "x = 10 * (2 + 3");
   } catch (ParseError& err) {
     EXPECT_THAT(err.what(), HasSubstr("Expected ')'"));
   }
@@ -255,23 +251,23 @@ TEST(ParserTest, ThrowsOnReturnValInUnitFunc) {
 
 TEST(ParserTest, ThrowsOnUnknownType) {
   try {
-    PARSE_EXPR(root, "x: FakeType = 123");
+    PARSE_STMT(root, "x: FakeType = 123");
   } catch (ParseError& err) {
     EXPECT_THAT(err.what(), HasSubstr("Unknown type: FakeType"));
   }
 }
 
-TEST(ParserTest, ThrowsOnUnknownExpression) {
+TEST(ParserTest, ThrowsOnUnknownExpr) {
   try {
-    PARSE_EXPR(root, "x = fafewafefdddf");
+    PARSE_STMT(root, "x = fafewafefdddf");
   } catch (ParseError& err) {
     EXPECT_THAT(err.what(), HasSubstr("Unexpected primary expression"));
   }
 }
 
-TEST(ParserTest, ThrowsOnUnknownStatement) {
+TEST(ParserTest, ThrowsOnUnknownStmt) {
   try {
-    PARSE_EXPR(root, "*");
+    PARSE_STMT(root, "*");
   } catch (ParseError& err) {
     EXPECT_THAT(err.what(), HasSubstr("Unexpected statement"));
   }
@@ -293,7 +289,7 @@ TEST(ParserTest, ThrowsOnMissingCommaFuncParams) {
   }
 }
 
-TEST(ParserTest, ParsesElseIfStatement) {
+TEST(ParserTest, ParsesElseIfStmt) {
   auto program = R"(
     x = 5
   
@@ -309,30 +305,30 @@ TEST(ParserTest, ParsesElseIfStatement) {
   PARSE_STMTS(stmts, program);
   ASSERT_EQ(stmts.size(), 2);
 
-  auto if_stmt = cast<IfStatement>(stmts.at(1).get());
+  auto if_stmt = cast_stmt<IfStmt>(stmts.at(1).get());
 
-  ASSERT_NO_FATAL_FAILURE(cast<BinaryExpression>(if_stmt->condition.get()));
+  ASSERT_NO_FATAL_FAILURE(cast_expr<BinaryExpr>(if_stmt->condition.get()));
 
-  auto if_block = cast<BlockStatement>(if_stmt->if_then.get());
+  auto if_block = cast_stmt<BlockStmt>(if_stmt->if_then.get());
   ASSERT_EQ(if_block->statements.size(), 1);
 
   ASSERT_NO_FATAL_FAILURE(
-      cast<ShowStatement>(if_block->statements.at(0).get()));
+      cast_stmt<ShowStmt>(if_block->statements.at(0).get()));
 
-  auto if_else = cast<IfStatement>(if_stmt->if_else.get());
+  auto if_else = cast_stmt<IfStmt>(if_stmt->if_else.get());
 
-  ASSERT_NO_FATAL_FAILURE(cast<BinaryExpression>(if_else->condition.get()));
+  ASSERT_NO_FATAL_FAILURE(cast_expr<BinaryExpr>(if_else->condition.get()));
 
-  auto if_else_block = cast<BlockStatement>(if_else->if_then.get());
+  auto if_else_block = cast_stmt<BlockStmt>(if_else->if_then.get());
   ASSERT_EQ(if_else_block->statements.size(), 1);
-  cast<ShowStatement>(if_block->statements.at(0).get());
+  cast_stmt<ShowStmt>(if_block->statements.at(0).get());
 
-  auto else_block = cast<BlockStatement>(if_else->if_else.get());
+  auto else_block = cast_stmt<BlockStmt>(if_else->if_else.get());
   ASSERT_EQ(else_block->statements.size(), 1);
-  cast<ShowStatement>(if_block->statements.at(0).get());
+  cast_stmt<ShowStmt>(if_block->statements.at(0).get());
 }
 
-TEST(ParserTest, ParsesLoopStatement) {
+TEST(ParserTest, ParsesLoopStmt) {
   auto program = R"(
     x = 1
 
@@ -347,26 +343,26 @@ TEST(ParserTest, ParsesLoopStatement) {
   PARSE_STMTS(stmts, program);
   ASSERT_EQ(stmts.size(), 3);
 
-  auto loop = cast<LoopStatement>(stmts.at(1).get());
-  auto block = cast<BlockStatement>(loop->body.get());
+  auto loop = cast_stmt<LoopStmt>(stmts.at(1).get());
+  auto block = cast_stmt<BlockStmt>(loop->body.get());
 
   ASSERT_EQ(block->statements.size(), 2);
 
   auto assign =
-      cast<VariableAssignmentStatement>(block->statements.at(0).get());
-  auto place_expr = cast<VariableExpression>(assign->place_expr.get());
-  auto add_value_expr = cast<BinaryExpression>(assign->value_expr.get());
-  auto left = cast<VariableExpression>(add_value_expr->lhs.get());
-  auto right = cast<IntLiteralExpression>(add_value_expr->rhs.get());
+      cast_stmt<VariableAssignmentStmt>(block->statements.at(0).get());
+  auto place_expr = cast_expr<VariableExpr>(assign->place_expr.get());
+  auto add_value_expr = cast_expr<BinaryExpr>(assign->value_expr.get());
+  auto left = cast_expr<VariableExpr>(add_value_expr->lhs.get());
+  auto right = cast_expr<IntLiteralExpr>(add_value_expr->rhs.get());
 
   ASSERT_EQ(place_expr->name, "x");
   ASSERT_EQ(left->name, "x");
   ASSERT_EQ(right->value, 1);
 
-  ASSERT_NO_FATAL_FAILURE(cast<IfStatement>(block->statements.at(1).get()));
+  ASSERT_NO_FATAL_FAILURE(cast_stmt<IfStmt>(block->statements.at(1).get()));
 }
 
-TEST(ParserTest, ParsesLoopWithCycleStatement) {
+TEST(ParserTest, ParsesLoopWithCycleStmt) {
   auto program = R"(
     x = 1
   
@@ -382,55 +378,54 @@ TEST(ParserTest, ParsesLoopWithCycleStatement) {
   PARSE_STMTS(stmts, program);
   ASSERT_EQ(stmts.size(), 3);
 
-  auto loop = cast<LoopStatement>(stmts.at(1).get());
-  auto block = cast<BlockStatement>(loop->body.get());
+  auto loop = cast_stmt<LoopStmt>(stmts.at(1).get());
+  auto block = cast_stmt<BlockStmt>(loop->body.get());
 
   ASSERT_EQ(block->statements.size(), 3);
 
-  auto if_cycle = cast<IfStatement>(block->statements.at(1).get());
+  auto if_cycle = cast_stmt<IfStmt>(block->statements.at(1).get());
 
-  auto if_block = cast<BlockStatement>(if_cycle->if_then.get());
+  auto if_block = cast_stmt<BlockStmt>(if_cycle->if_then.get());
 
   ASSERT_NO_FATAL_FAILURE(
-      cast<CycleStatement>(if_block->statements.at(0).get()));
+      cast_stmt<CycleStmt>(if_block->statements.at(0).get()));
 }
 
 TEST(ParserTest, ParsesPointerTypeDecl) {
-  PARSE_EXPR(node, "pointer: *Int32 = 0");
+  PARSE_STMT(node, "pointer: *Int32 = 0");
 
-  auto assign = cast<VariableDeclarationStatement>(node.get());
-  auto pointer_t = cast<PointerTypeExpression>(assign->type_identifier.get());
-  auto type_id = cast<TypeExpression>(pointer_t->base_type.get());
+  auto assign = cast_stmt<VariableDeclarationStmt>(node.get());
+  auto pointer_t = cast_expr<PointerTypeExpr>(assign->type_identifier.get());
+  auto type_id = cast_expr<TypeExpr>(pointer_t->base_type.get());
 
   ASSERT_EQ(type_id->name, "Int32");
 }
 
-TEST(ParserTest, ParsersNotExpression) {
-  PARSE_EXPR(node, "x = not (1 == 1)");
+TEST(ParserTest, ParsersNotExpr) {
+  PARSE_STMT(node, "x = not (1 == 1)");
 
-  auto assign = cast<VariableDeclarationStatement>(node.get());
-  auto not_ = cast<UnaryExpression>(assign->value.get());
-  auto bin_expr = cast<BinaryExpression>(not_->operand.get());
+  auto assign = cast_stmt<VariableDeclarationStmt>(node.get());
+  auto not_ = cast_expr<UnaryExpr>(assign->value.get());
+  auto bin_expr = cast_expr<BinaryExpr>(not_->operand.get());
 
-  ASSERT_NO_FATAL_FAILURE(cast<IntLiteralExpression>(bin_expr->lhs.get()));
-  ASSERT_NO_FATAL_FAILURE(cast<IntLiteralExpression>(bin_expr->rhs.get()));
+  ASSERT_NO_FATAL_FAILURE(cast_expr<IntLiteralExpr>(bin_expr->lhs.get()));
+  ASSERT_NO_FATAL_FAILURE(cast_expr<IntLiteralExpr>(bin_expr->rhs.get()));
 }
 
-TEST(ParserTest, ParsersNegativeExpression) {
-  PARSE_EXPR(node, "x = -1");
+TEST(ParserTest, ParsersNegativeExpr) {
+  PARSE_STMT(node, "x = -1");
 
-  auto assign = cast<VariableDeclarationStatement>(node.get());
-  auto negative = cast<UnaryExpression>(assign->value.get());
-  ASSERT_NO_FATAL_FAILURE(cast<IntLiteralExpression>(negative->operand.get()));
+  auto assign = cast_stmt<VariableDeclarationStmt>(node.get());
+  auto negative = cast_expr<UnaryExpr>(assign->value.get());
+  ASSERT_NO_FATAL_FAILURE(cast_expr<IntLiteralExpr>(negative->operand.get()));
 }
 
-TEST(ParserTest, ParsersNegativeExpressionFloat) {
-  PARSE_EXPR(node, "x = -1.0");
+TEST(ParserTest, ParsersNegativeExprFloat) {
+  PARSE_STMT(node, "x = -1.0");
 
-  auto assign = cast<VariableDeclarationStatement>(node.get());
-  auto negative = cast<UnaryExpression>(assign->value.get());
-  ASSERT_NO_FATAL_FAILURE(
-      cast<FloatLiteralExpression>(negative->operand.get()));
+  auto assign = cast_stmt<VariableDeclarationStmt>(node.get());
+  auto negative = cast_expr<UnaryExpr>(assign->value.get());
+  ASSERT_NO_FATAL_FAILURE(cast_expr<FloatLiteralExpr>(negative->operand.get()));
 }
 
 TEST(ParserTest, ParsesAddressOfExpr) {
@@ -440,11 +435,11 @@ TEST(ParserTest, ParsesAddressOfExpr) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto decl_x = cast<VariableDeclarationStatement>(stmts.at(0).get());
-  ASSERT_NO_FATAL_FAILURE(cast<IntLiteralExpression>(decl_x->value.get()));
+  auto decl_x = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
+  ASSERT_NO_FATAL_FAILURE(cast_expr<IntLiteralExpr>(decl_x->value.get()));
 
-  auto decl_ptr = cast<VariableDeclarationStatement>(stmts.at(1).get());
-  ASSERT_NO_FATAL_FAILURE(cast<AddressOfExpression>(decl_ptr->value.get()));
+  auto decl_ptr = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  ASSERT_NO_FATAL_FAILURE(cast_expr<AddressOfExpr>(decl_ptr->value.get()));
 }
 
 TEST(ParserTest, ParsesDereferenceExpr) {
@@ -455,15 +450,15 @@ TEST(ParserTest, ParsesDereferenceExpr) {
   )");
 
   ASSERT_EQ(stmts.size(), 3);
-  auto decl_x = cast<VariableDeclarationStatement>(stmts.at(0).get());
-  ASSERT_NO_FATAL_FAILURE(cast<IntLiteralExpression>(decl_x->value.get()));
+  auto decl_x = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
+  ASSERT_NO_FATAL_FAILURE(cast_expr<IntLiteralExpr>(decl_x->value.get()));
 
-  auto decl_ptr = cast<VariableDeclarationStatement>(stmts.at(1).get());
-  ASSERT_NO_FATAL_FAILURE(cast<AddressOfExpression>(decl_ptr->value.get()));
+  auto decl_ptr = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  ASSERT_NO_FATAL_FAILURE(cast_expr<AddressOfExpr>(decl_ptr->value.get()));
 
-  auto show_stmt = cast<ShowStatement>(stmts.at(2).get());
-  auto deref = cast<DereferenceExpression>(show_stmt->expr.get());
-  ASSERT_NO_FATAL_FAILURE(cast<VariableExpression>(deref->pointer.get()));
+  auto show_stmt = cast_stmt<ShowStmt>(stmts.at(2).get());
+  auto deref = cast_expr<DereferenceExpr>(show_stmt->expr.get());
+  ASSERT_NO_FATAL_FAILURE(cast_expr<VariableExpr>(deref->pointer.get()));
 }
 
 TEST(ParserTest, ParsesFuncParams) {
@@ -477,21 +472,21 @@ TEST(ParserTest, ParsesFuncParams) {
 
   ASSERT_EQ(fns.size(), 2);
 
-  auto sum_func = cast<FunctionDeclaration>(fns.at(0).get());
+  auto sum_func = cast_stmt<FunctionDeclarationStmt>(fns.at(0).get());
   ASSERT_EQ(sum_func->parameters.size(), 2);
 
   auto param_a =
-      cast<FunctionParameterStatement>(sum_func->parameters.at(0).get());
+      cast_stmt<FunctionParameterStmt>(sum_func->parameters.at(0).get());
   ASSERT_EQ(param_a->name, "a");
 
-  auto type_param_a = cast<TypeExpression>(param_a->type_identifier.get());
+  auto type_param_a = cast_expr<TypeExpr>(param_a->type_identifier.get());
   ASSERT_EQ(type_param_a->name, "Int32");
 
   auto param_b =
-      cast<FunctionParameterStatement>(sum_func->parameters.at(1).get());
+      cast_stmt<FunctionParameterStmt>(sum_func->parameters.at(1).get());
   ASSERT_EQ(param_b->name, "b");
 
-  auto type_param_b = cast<TypeExpression>(param_b->type_identifier.get());
+  auto type_param_b = cast_expr<TypeExpr>(param_b->type_identifier.get());
   ASSERT_EQ(type_param_b->name, "Int64");
 }
 
@@ -506,9 +501,9 @@ TEST(ParserTest, ParsesFuncReturn) {
   )");
 
   ASSERT_EQ(fns.size(), 2);
-  auto sum_func = cast<FunctionDeclaration>(fns.at(0).get());
+  auto sum_func = cast_stmt<FunctionDeclarationStmt>(fns.at(0).get());
 
-  auto return_type = cast<TypeExpression>(sum_func->return_type.get());
+  auto return_type = cast_expr<TypeExpr>(sum_func->return_type.get());
   ASSERT_EQ(return_type->name, "Int32");
 }
 
@@ -524,17 +519,17 @@ TEST(ParserTest, ParsesFuncCallWithArgs) {
   )");
 
   ASSERT_EQ(fns.size(), 2);
-  auto main = cast<FunctionDeclaration>(fns.at(1).get());
-  auto statements = cast<BlockStatement>(main->statements.get());
+  auto main = cast_stmt<FunctionDeclarationStmt>(fns.at(1).get());
+  auto statements = cast_stmt<BlockStmt>(main->statements.get());
 
   ASSERT_EQ(statements->statements.size(), 1);
-  auto ret = cast<ReturnStatement>(statements->statements.at(0).get());
-  auto call = cast<FunctionCall>(ret->expr.get());
+  auto ret = cast_stmt<ReturnStmt>(statements->statements.at(0).get());
+  auto call = cast_expr<FunctionCallExpr>(ret->expr.get());
 
   ASSERT_EQ(call->arguments.size(), 2);
 
-  auto a = cast<IntLiteralExpression>(call->arguments.at(0).argument.get());
-  auto b = cast<IntLiteralExpression>(call->arguments.at(1).argument.get());
+  auto a = cast_expr<IntLiteralExpr>(call->arguments.at(0).argument.get());
+  auto b = cast_expr<IntLiteralExpr>(call->arguments.at(1).argument.get());
   ASSERT_EQ(a->value, 1);
   ASSERT_EQ(b->value, 2);
 }
@@ -554,44 +549,46 @@ TEST(ParserTest, ParsesUnitFuncCall) {
   )");
 
   ASSERT_EQ(fns.size(), 2);
-  auto change = cast<FunctionDeclaration>(fns.at(0).get());
-  auto statements = cast<BlockStatement>(change->statements.get());
+  auto change = cast_stmt<FunctionDeclarationStmt>(fns.at(0).get());
+  auto statements = cast_stmt<BlockStmt>(change->statements.get());
   ASSERT_EQ(statements->statements.size(), 1);
 
   auto assign =
-      cast<VariableAssignmentStatement>(statements->statements.at(0).get());
+      cast_stmt<VariableAssignmentStmt>(statements->statements.at(0).get());
 
-  auto place_expr = cast<DereferenceExpression>(assign->place_expr.get());
-  auto pointer = cast<VariableExpression>(place_expr->pointer.get());
+  auto place_expr = cast_expr<DereferenceExpr>(assign->place_expr.get());
+  auto pointer = cast_expr<VariableExpr>(place_expr->pointer.get());
   ASSERT_EQ(pointer->name, "i");
 
-  auto lit = cast<IntLiteralExpression>(assign->value_expr.get());
+  auto lit = cast_expr<IntLiteralExpr>(assign->value_expr.get());
   ASSERT_EQ(lit->value, 10);
 
-  auto main = cast<FunctionDeclaration>(fns.at(1).get());
-  auto main_stmts = cast<BlockStatement>(main->statements.get());
+  auto main = cast_stmt<FunctionDeclarationStmt>(fns.at(1).get());
+  auto main_stmts = cast_stmt<BlockStmt>(main->statements.get());
   ASSERT_EQ(main_stmts->statements.size(), 3);
 
   auto x_decl =
-      cast<VariableDeclarationStatement>(main_stmts->statements.at(0).get());
+      cast_stmt<VariableDeclarationStmt>(main_stmts->statements.at(0).get());
   ASSERT_EQ(x_decl->name, "x");
 
-  auto x_lit = cast<IntLiteralExpression>(x_decl->value.get());
+  auto x_lit = cast_expr<IntLiteralExpr>(x_decl->value.get());
   ASSERT_EQ(x_lit->value, 8);
 
-  auto change_call = cast<FunctionCall>(main_stmts->statements.at(1).get());
+  auto expr_stmt =
+      cast_stmt<ExpressionStmt>(main_stmts->statements.at(1).get());
+  auto change_call = cast_expr<FunctionCallExpr>(expr_stmt->expr.get());
   ASSERT_EQ(change_call->name, "change");
 
   ASSERT_EQ(change_call->arguments.size(), 1);
 
   auto arg =
-      cast<AddressOfExpression>(change_call->arguments.at(0).argument.get());
-  auto arg_ref = cast<VariableExpression>(arg->place_expr.get());
+      cast_expr<AddressOfExpr>(change_call->arguments.at(0).argument.get());
+  auto arg_ref = cast_expr<VariableExpr>(arg->place_expr.get());
 
   ASSERT_EQ(arg_ref->name, "x");
 
-  auto ret = cast<ReturnStatement>(main_stmts->statements.at(2).get());
-  auto zero = cast<IntLiteralExpression>(ret->expr.get());
+  auto ret = cast_stmt<ReturnStmt>(main_stmts->statements.at(2).get());
+  auto zero = cast_expr<IntLiteralExpr>(ret->expr.get());
   ASSERT_EQ(zero->value, 0);
 }
 
@@ -604,30 +601,30 @@ TEST(ParserTest, ParsesArrayTypeExpr) {
   )");
 
   ASSERT_EQ(fns.size(), 2);
-  auto arr_fn = cast<FunctionDeclaration>(fns.at(0).get());
+  auto arr_fn = cast_stmt<FunctionDeclarationStmt>(fns.at(0).get());
 
-  auto ret_type = cast<ArrayTypeExpression>(arr_fn->return_type.get());
-  auto int_lit = cast<IntLiteralExpression>(ret_type->size.get());
+  auto ret_type = cast_expr<ArrayTypeExpr>(arr_fn->return_type.get());
+  auto int_lit = cast_expr<IntLiteralExpr>(ret_type->size.get());
   ASSERT_EQ(int_lit->value, 3);
 
-  auto base_type = cast<TypeExpression>(ret_type->base_type.get());
+  auto base_type = cast_expr<TypeExpr>(ret_type->base_type.get());
   ASSERT_EQ(base_type->name, "Float64");
 }
 
 TEST(ParserTest, ParsesArrayLiteral) {
-  PARSE_EXPR(assign, R"(
+  PARSE_STMT(assign, R"(
       arr = [1, 2, 3]
   )");
 
-  auto arr_decl = cast<VariableDeclarationStatement>(assign.get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(assign.get());
   ASSERT_EQ(arr_decl->name, "arr");
 
-  auto array_literal = cast<ArrayLiteralExpression>(arr_decl->value.get());
+  auto array_literal = cast_expr<ArrayLiteralExpr>(arr_decl->value.get());
   ASSERT_EQ(array_literal->elements.size(), 3);
 
-  auto a = cast<IntLiteralExpression>(array_literal->elements.at(0).get());
-  auto b = cast<IntLiteralExpression>(array_literal->elements.at(1).get());
-  auto c = cast<IntLiteralExpression>(array_literal->elements.at(2).get());
+  auto a = cast_expr<IntLiteralExpr>(array_literal->elements.at(0).get());
+  auto b = cast_expr<IntLiteralExpr>(array_literal->elements.at(1).get());
+  auto c = cast_expr<IntLiteralExpr>(array_literal->elements.at(2).get());
 
   ASSERT_EQ(a->value, 1);
   ASSERT_EQ(b->value, 2);
@@ -645,15 +642,15 @@ TEST(ParserTest, ParsesArrayLiteralVarExpr) {
 
   ASSERT_EQ(stmts.size(), 4);
 
-  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(3).get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(3).get());
   ASSERT_EQ(arr_decl->name, "arr");
 
-  auto array_literal = cast<ArrayLiteralExpression>(arr_decl->value.get());
+  auto array_literal = cast_expr<ArrayLiteralExpr>(arr_decl->value.get());
   ASSERT_EQ(array_literal->elements.size(), 3);
 
-  auto x = cast<VariableExpression>(array_literal->elements.at(0).get());
-  auto y = cast<VariableExpression>(array_literal->elements.at(1).get());
-  auto z = cast<VariableExpression>(array_literal->elements.at(2).get());
+  auto x = cast_expr<VariableExpr>(array_literal->elements.at(0).get());
+  auto y = cast_expr<VariableExpr>(array_literal->elements.at(1).get());
+  auto z = cast_expr<VariableExpr>(array_literal->elements.at(2).get());
 
   ASSERT_EQ(x->name, "x");
   ASSERT_EQ(y->name, "y");
@@ -667,15 +664,15 @@ TEST(ParserTest, ParsesArrayLiteralFloatExpr) {
 
   ASSERT_EQ(stmts.size(), 1);
 
-  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
   ASSERT_EQ(arr_decl->name, "arr");
 
-  auto array_literal = cast<ArrayLiteralExpression>(arr_decl->value.get());
+  auto array_literal = cast_expr<ArrayLiteralExpr>(arr_decl->value.get());
   ASSERT_EQ(array_literal->elements.size(), 3);
 
-  auto x = cast<FloatLiteralExpression>(array_literal->elements.at(0).get());
-  auto y = cast<FloatLiteralExpression>(array_literal->elements.at(1).get());
-  auto z = cast<FloatLiteralExpression>(array_literal->elements.at(2).get());
+  auto x = cast_expr<FloatLiteralExpr>(array_literal->elements.at(0).get());
+  auto y = cast_expr<FloatLiteralExpr>(array_literal->elements.at(1).get());
+  auto z = cast_expr<FloatLiteralExpr>(array_literal->elements.at(2).get());
 
   ASSERT_EQ(x->value, 12.3);
   ASSERT_EQ(y->value, 45.6);
@@ -689,17 +686,17 @@ TEST(ParserTest, ParsesArrayAccessExpr) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
-  auto arr_literal = cast<ArrayLiteralExpression>(arr_decl->value.get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
+  auto arr_literal = cast_expr<ArrayLiteralExpr>(arr_decl->value.get());
   ASSERT_EQ(arr_literal->elements.size(), 3);
 
-  auto val_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
-  auto arr_access = cast<ArrayAccessExpression>(val_decl->value.get());
+  auto val_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  auto arr_access = cast_expr<ArrayAccessExpr>(val_decl->value.get());
 
-  auto place_expr = cast<VariableExpression>(arr_access->place_expr.get());
+  auto place_expr = cast_expr<VariableExpr>(arr_access->place_expr.get());
   ASSERT_EQ(place_expr->name, "arr");
 
-  auto index = cast<IntLiteralExpression>(arr_access->index_value.get());
+  auto index = cast_expr<IntLiteralExpr>(arr_access->index_value.get());
   ASSERT_EQ(index->value, 1);
 }
 
@@ -710,13 +707,12 @@ TEST(ParserTest, ParsesSliceTypeExpr) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto slice_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_NE(slice_decl->type_identifier, nullptr);
 
-  auto slice_type =
-      cast<SliceTypeExpression>(slice_decl->type_identifier.get());
-  ASSERT_EQ(slice_type->base_type->kind(), NodeKind::TypeExpression);
+  auto slice_type = cast_expr<SliceTypeExpr>(slice_decl->type_identifier.get());
+  ASSERT_EQ(slice_type->base_type->expr_kind, ExpressionKind::Type);
 
-  auto base_type = cast<TypeExpression>(slice_type->base_type.get());
+  auto base_type = cast_expr<TypeExpr>(slice_type->base_type.get());
   ASSERT_EQ(base_type->name, "Int32");
 }

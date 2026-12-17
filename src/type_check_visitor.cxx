@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "ast.h"
+#include "ast_rewrite.h"
 #include "compile_error.h"
 #include "types.h"
 
@@ -92,15 +92,15 @@ auto get_literal_default(Type* type, SourceLocation loc, Context* context)
   }
 }
 
-auto verify_place_expr(ASTNode* node, std::string_view message) -> void {
-  switch (node->kind()) {
-    case NodeKind::VariableExpression:
-    case NodeKind::DereferenceExpression:
-    case NodeKind::ArrayAccessExpression:
+auto verify_place_expr(Expression* node, std::string_view message) -> void {
+  switch (node->expr_kind) {
+    case ExpressionKind::Variable:
+    case ExpressionKind::Dereference:
+    case ExpressionKind::ArrayAccess:
       return;
     default:
       throw TypeError(node->source_location, "{} value expression: {}", message,
-                      node->kind());
+                      node->expr_kind);
   }
 }
 
@@ -121,61 +121,60 @@ auto VariableScopeStack::store(const std::string& key, Type* value) -> void {
   _scope_map.back()[key] = value;
 }
 
-auto TypeCheckVisitor::infer_expr_top_level(ASTNode* node) -> Type* {
-  auto resolved_type = infer_expr(node);
+auto TypeCheckVisitor::infer_expr_top_level(Expression* expr) -> Type* {
+  auto resolved_type = infer_expr(expr);
 
   // if it's a literal, we need to default it and push the type back down
   if (is_literal(resolved_type)) {
-    resolved_type = get_literal_default(resolved_type, node->source_location,
+    resolved_type = get_literal_default(resolved_type, expr->source_location,
                                         this->context);
-    check_expr(node, resolved_type);
+    check_expr(expr, resolved_type);
   }
 
   return resolved_type;
 }
 
-void TypeCheckVisitor::visit_statement_var_decl(
-    VariableDeclarationStatement* decl) {
-  auto found = variable_scope_stack.find(decl->name);
+void TypeCheckVisitor::visit_statement(VariableDeclarationStmt* stmt) {
+  auto found = variable_scope_stack.find(stmt->name);
 
   if (found) {
-    throw TypeError(decl->source_location,
-                    "Attempted re-declaration of variable \"{}\"", decl->name);
+    throw TypeError(stmt->source_location,
+                    "Attempted re-stmtaration of variable \"{}\"", stmt->name);
   }
 
   // if there's a type annotation, drill it down into the value
-  if (decl->type_identifier) {
-    decl->declaration_type = infer_expr(decl->type_identifier.get());
+  if (stmt->type_identifier) {
+    stmt->declaration_type = infer_expr(stmt->type_identifier.get());
 
-    check_expr(decl->value.get(), decl->declaration_type);
+    check_expr(stmt->value.get(), stmt->declaration_type);
   } else {
     // otherwise infer it
-    decl->declaration_type = infer_expr_top_level(decl->value.get());
+    stmt->declaration_type = infer_expr_top_level(stmt->value.get());
   }
 
-  variable_scope_stack.store(decl->name, decl->declaration_type);
+  variable_scope_stack.store(stmt->name, stmt->declaration_type);
 }
 
-void TypeCheckVisitor::visit_statement_if(IfStatement* ifstmt) {
+void TypeCheckVisitor::visit_statement(IfStmt* ifstmt) {
   Type* expected = context->type_interner.get_bool();
 
   check_expr(ifstmt->condition.get(), expected);
 
-  visit_statement_node(ifstmt->if_then.get());
+  visit_statement(ifstmt->if_then.get());
 
   if (ifstmt->if_else) {
-    visit_statement_node(ifstmt->if_else.get());
+    visit_statement(ifstmt->if_else.get());
   }
 }
 
 auto TypeCheckVisitor::block_statement(
-    std::vector<std::unique_ptr<ASTNode>>& statements) -> void {
+    std::vector<std::unique_ptr<Statement>>& statements) -> void {
   for (const auto& stmt : statements) {
-    visit_statement_node(stmt.get());
+    visit_statement(stmt.get());
   }
 }
 
-void TypeCheckVisitor::visit_statement_block_stmt(BlockStatement* block) {
+void TypeCheckVisitor::visit_statement(BlockStmt* block) {
   variable_scope_stack.push();
 
   block_statement(block->statements);
@@ -183,8 +182,7 @@ void TypeCheckVisitor::visit_statement_block_stmt(BlockStatement* block) {
   variable_scope_stack.pop();
 }
 
-void TypeCheckVisitor::visit_statement_var_assign(
-    VariableAssignmentStatement* var) {
+void TypeCheckVisitor::visit_statement(VariableAssignmentStmt* var) {
   verify_place_expr(var->place_expr.get(), "Cannot assign to");
   auto type_place_expr = infer_expr(var->place_expr.get());
   var->assignment_type = type_place_expr;
@@ -192,17 +190,17 @@ void TypeCheckVisitor::visit_statement_var_assign(
   check_expr(var->value_expr.get(), type_place_expr);
 }
 
-void TypeCheckVisitor::visit_statement_program(Program* prog) {
+void TypeCheckVisitor::visit_statement(ProgramStmt* prog) {
   for (auto& fn : prog->functions) {
-    visit_statement_node(fn.get());
+    visit_statement(fn.get());
   }
 }
 
-void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
+void TypeCheckVisitor::visit_statement(FunctionDeclarationStmt* fn) {
   this->current_function = fn;
   // annotate the params
   for (auto& param : fn->parameters) {
-    visit_statement_node(param.get());
+    visit_statement(param.get());
   }
 
   Type* return_type{};
@@ -218,7 +216,7 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
 
   for (size_t index = 0; index < fn->parameters.size(); index++) {
     auto param =
-        cast<FunctionParameterStatement>(fn->parameters.at(index).get());
+        cast_stmt<FunctionParameterStmt>(fn->parameters.at(index).get());
     param_span[index] = param->type;
   }
 
@@ -229,11 +227,11 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
 
   // inject func params into scope
   for (const auto& param : fn->parameters) {
-    auto func_param = cast<FunctionParameterStatement>(param.get());
+    auto func_param = cast_stmt<FunctionParameterStmt>(param.get());
     variable_scope_stack.store(func_param->name, func_param->type);
   }
 
-  auto statements = cast<BlockStatement>(fn->statements.get());
+  auto statements = cast_stmt<BlockStmt>(fn->statements.get());
   block_statement(statements->statements);
 
   variable_scope_stack.pop();
@@ -241,11 +239,11 @@ void TypeCheckVisitor::visit_statement_fn_decl(FunctionDeclaration* fn) {
   function_map[fn->name] = fn->resolved_type;
 }
 
-void TypeCheckVisitor::visit_statement_show(ShowStatement* show) {
+void TypeCheckVisitor::visit_statement(ShowStmt* show) {
   show->expr_type = infer_expr_top_level(show->expr.get());
 }
 
-void TypeCheckVisitor::visit_statement_return(ReturnStatement* ret) {
+void TypeCheckVisitor::visit_statement(ReturnStmt* ret) {
   if (current_function == nullptr)
     throw std::runtime_error("Current function is nullptr!");
 
@@ -257,72 +255,55 @@ void TypeCheckVisitor::visit_statement_return(ReturnStatement* ret) {
   ret->expr_type = current_function->resolved_type->return_type;
 }
 
-/// Recursive visitor for statements. This is not for expressions.
-void TypeCheckVisitor::visit_statement_node(ASTNode* node) {
-  switch (node->kind()) {
-    case NodeKind::FunctionDeclaration:
-      visit_statement_fn_decl(cast<FunctionDeclaration>(node));
+/// Recursive visitor for statements.
+void TypeCheckVisitor::visit_statement(Statement* stmt) {
+  switch (stmt->stmt_kind) {
+    case StatementKind::FunctionDeclaration:
+      visit_statement(cast_stmt<FunctionDeclarationStmt>(stmt));
       break;
-    case NodeKind::Program:
-      visit_statement_program(cast<Program>(node));
+    case StatementKind::Program:
+      visit_statement(cast_stmt<ProgramStmt>(stmt));
       break;
-    case NodeKind::VariableAssignmentStatement:
-      visit_statement_var_assign(cast<VariableAssignmentStatement>(node));
+    case StatementKind::VariableAssignment:
+      visit_statement(cast_stmt<VariableAssignmentStmt>(stmt));
       break;
-    case NodeKind::VariableDeclarationStatement:
-      visit_statement_var_decl(cast<VariableDeclarationStatement>(node));
+    case StatementKind::VariableDeclaration:
+      visit_statement(cast_stmt<VariableDeclarationStmt>(stmt));
       break;
-    case NodeKind::ShowStatement:
-      visit_statement_show(cast<ShowStatement>(node));
+    case StatementKind::Show:
+      visit_statement(cast_stmt<ShowStmt>(stmt));
       break;
-    case NodeKind::ReturnStatement:
-      visit_statement_return(cast<ReturnStatement>(node));
+    case StatementKind::Return:
+      visit_statement(cast_stmt<ReturnStmt>(stmt));
       break;
-    case NodeKind::IfStatement:
-      visit_statement_if(cast<IfStatement>(node));
+    case StatementKind::If:
+      visit_statement(cast_stmt<IfStmt>(stmt));
       break;
-    case NodeKind::BlockStatement:
-      visit_statement_block_stmt(cast<BlockStatement>(node));
+    case StatementKind::Block:
+      visit_statement(cast_stmt<BlockStmt>(stmt));
       break;
-    case NodeKind::LoopStatement:
-      visit_statement_loop(cast<LoopStatement>(node));
+    case StatementKind::Loop:
+      visit_statement(cast_stmt<LoopStmt>(stmt));
       break;
-    case NodeKind::BreakStatement:
-      visit_statement_break(cast<BreakStatement>(node));
+    case StatementKind::Break:
+      visit_statement(cast_stmt<BreakStmt>(stmt));
       break;
-    case NodeKind::CycleStatement:
-      visit_statement_cycle(cast<CycleStatement>(node));
+    case StatementKind::Cycle:
+      visit_statement(cast_stmt<CycleStmt>(stmt));
       break;
-    case NodeKind::FunctionParameterStatement:
-      visit_statement_param(cast<FunctionParameterStatement>(node));
+    case StatementKind::FunctionParameter:
+      visit_statement(cast_stmt<FunctionParameterStmt>(stmt));
       break;
-    case NodeKind::FunctionCall: {
-      check_expr_func_call(cast<FunctionCall>(node),
-                           context->type_interner.get_unit());
+    case StatementKind::Expression: {
+      auto expr_stmt = cast_stmt<ExpressionStmt>(stmt);
+      check_expr(cast_expr<FunctionCallExpr>(expr_stmt->expr.get()),
+                 context->type_interner.get_unit());
       break;
     }
-    case NodeKind::FloatLiteralExpression:
-    case NodeKind::BinaryExpression:
-    case NodeKind::VariableExpression:
-    case NodeKind::TypeExpression:
-    case NodeKind::PointerTypeExpression:
-    case NodeKind::IntLiteralExpression:
-    case NodeKind::UnaryExpression:
-    case NodeKind::AddressOfExpression:
-    case NodeKind::DereferenceExpression:
-    case NodeKind::ArrayTypeExpression:
-    case NodeKind::ArrayLiteralExpression:
-    case NodeKind::ArrayAccessExpression:
-    case NodeKind::DotAccessExpression:
-    case NodeKind::SliceTypeExpression:
-      throw TypeError(
-          node->source_location,
-          "visit_statement_node should never visit an expression node");
   }
 }
 
-void TypeCheckVisitor::check_expr_int_literal(IntLiteralExpression* node,
-                                              Type* expected) {
+void TypeCheckVisitor::check_expr(IntLiteralExpr* node, Type* expected) {
   if (is_integer(expected) || is_float(expected)) {
     if (!int_is_in_range(node->value, expected)) {
       throw TypeError(
@@ -339,21 +320,19 @@ void TypeCheckVisitor::check_expr_int_literal(IntLiteralExpression* node,
   }
 }
 
-void TypeCheckVisitor::check_expr_type_expr(TypeExpression* node,
-                                            Type* expected) {
+void TypeCheckVisitor::check_expr(TypeExpr* node, Type* expected) {
   throw TypeError(node->source_location,
                   "Attempt to check Type expression {} against type {}",
                   node->name, expected->kind());
 }
 
-void TypeCheckVisitor::check_expr_pointer_type_expr(PointerTypeExpression* node,
-                                                    Type* expected) {
+void TypeCheckVisitor::check_expr(PointerTypeExpr* node, Type* expected) {
   throw TypeError(node->source_location,
                   "Attempt to check PointerType expression against type {}",
                   expected->kind());
 }
 
-void TypeCheckVisitor::check_func_args(FunctionCall* call,
+void TypeCheckVisitor::check_func_args(FunctionCallExpr* call,
                                        FunctionType* target_func) {
   if (call->arguments.size() != target_func->parameters.size()) {
     throw TypeError(
@@ -369,8 +348,7 @@ void TypeCheckVisitor::check_func_args(FunctionCall* call,
   }
 }
 
-void TypeCheckVisitor::check_expr_func_call(FunctionCall* node,
-                                            Type* expected) {
+void TypeCheckVisitor::check_expr(FunctionCallExpr* node, Type* expected) {
   auto it = function_map.find(node->name);
   if (it == function_map.end()) {
     throw TypeError(node->source_location, "Call to undefined function \"{}\"",
@@ -389,8 +367,7 @@ void TypeCheckVisitor::check_expr_func_call(FunctionCall* node,
   check_func_args(node, target_func);
 }
 
-void TypeCheckVisitor::check_expr_var_expr(VariableExpression* node,
-                                           Type* expected) {
+void TypeCheckVisitor::check_expr(VariableExpr* node, Type* expected) {
   auto found = variable_scope_stack.find(node->name);
   if (found == nullptr) {
     throw TypeError(node->source_location, "Usage of undefined variable \"{}\"",
@@ -406,15 +383,14 @@ void TypeCheckVisitor::check_expr_var_expr(VariableExpression* node,
   node->resolved_type = expected;
 }
 
-void TypeCheckVisitor::check_expr_bin_expr(BinaryExpression* node,
-                                           Type* expected) {
+void TypeCheckVisitor::check_expr(BinaryExpr* node, Type* expected) {
   // bool operators have a different operand type to resolved type
   auto rule = binary_op_rule(node->op);
 
   if (rule.return_type == BinaryReturnType::Bool) {
     // bools get inferred since their resolved type isn't related to the operand
     // type
-    infer_expr_bin_expr(node);
+    infer_expr(node);
   } else {
     node->resolved_type = expected;
     node->operand_type = expected;
@@ -429,8 +405,7 @@ void TypeCheckVisitor::check_expr_bin_expr(BinaryExpression* node,
   }
 }
 
-void TypeCheckVisitor::check_expr_float_literal(FloatLiteralExpression* node,
-                                                Type* expected) {
+void TypeCheckVisitor::check_expr(FloatLiteralExpr* node, Type* expected) {
   if (!is_float(expected)) {
     throw TypeError(node->source_location,
                     "Float literal ({}) cannot be converted to type {}",
@@ -447,7 +422,7 @@ void TypeCheckVisitor::check_expr_float_literal(FloatLiteralExpression* node,
   node->resolved_type = expected;
 }
 
-void TypeCheckVisitor::check_unary_expr(UnaryExpression* node, Type* expected) {
+void TypeCheckVisitor::check_expr(UnaryExpr* node, Type* expected) {
   auto rule = unary_op_rule(node->op);
 
   if (!(rule.type_flags & expected->flags()).any()) {
@@ -461,8 +436,7 @@ void TypeCheckVisitor::check_unary_expr(UnaryExpression* node, Type* expected) {
   check_expr(node->operand.get(), expected);
 }
 
-void TypeCheckVisitor::check_address_of_expr(AddressOfExpression* node,
-                                             Type* expected) {
+void TypeCheckVisitor::check_expr(AddressOfExpr* node, Type* expected) {
   if (expected->kind() != TypeKind::Pointer &&
       expected->kind() != TypeKind::Slice) {
     throw TypeError(node->source_location,
@@ -510,8 +484,7 @@ void TypeCheckVisitor::check_address_of_expr(AddressOfExpression* node,
   node->resolved_type = expected;
 }
 
-void TypeCheckVisitor::check_deref_expr(DereferenceExpression* node,
-                                        Type* expected) {
+void TypeCheckVisitor::check_expr(DereferenceExpr* node, Type* expected) {
   auto ptr = infer_expr(node->pointer.get());
   if (ptr->kind() != TypeKind::Pointer) {
     throw TypeError(node->source_location,
@@ -532,15 +505,13 @@ void TypeCheckVisitor::check_deref_expr(DereferenceExpression* node,
   node->resolved_type = expected;
 }
 
-void TypeCheckVisitor::check_array_type_expr(ArrayTypeExpression* node,
-                                             Type* expected) {
+void TypeCheckVisitor::check_expr(ArrayTypeExpr* node, Type* expected) {
   throw TypeError(node->source_location,
                   "Attempt to check {} expression against type {}",
-                  node->kind(), expected->kind());
+                  node->expr_kind, expected->kind());
 }
 
-void TypeCheckVisitor::check_array_literal_expr(ArrayLiteralExpression* node,
-                                                Type* expected) {
+void TypeCheckVisitor::check_expr(ArrayLiteralExpr* node, Type* expected) {
   if (expected->kind() != TypeKind::Array) {
     throw TypeError(node->source_location,
                     "Array literal found where {} was expected",
@@ -564,8 +535,7 @@ void TypeCheckVisitor::check_array_literal_expr(ArrayLiteralExpression* node,
   node->element_type = array_type->base;
 }
 
-void TypeCheckVisitor::check_array_access_expr(ArrayAccessExpression* node,
-                                               Type* expected) {
+void TypeCheckVisitor::check_expr(ArrayAccessExpr* node, Type* expected) {
   verify_place_expr(node->place_expr.get(),
                     "Cannot use array access operator '[]' on");
 
@@ -581,8 +551,8 @@ void TypeCheckVisitor::check_array_access_expr(ArrayAccessExpression* node,
   check_expr(node->index_value.get(), context->type_interner.get_int64());
   auto array_type = cast<ArrayType>(place_type);
 
-  if (node->index_value->kind() == NodeKind::IntLiteralExpression) {
-    auto index = cast<IntLiteralExpression>(node->index_value.get());
+  if (node->index_value->expr_kind == ExpressionKind::IntLiteral) {
+    auto index = cast_expr<IntLiteralExpr>(node->index_value.get());
     if (index->value >= array_type->size) {
       throw TypeError(node->source_location,
                       "Array size is {}, attempted to index outside that range "
@@ -602,8 +572,7 @@ void TypeCheckVisitor::check_array_access_expr(ArrayAccessExpression* node,
   node->resolved_type = inner_type;
 }
 
-void TypeCheckVisitor::check_dot_access_expr(DotAccessExpression* node,
-                                             Type* expected) {
+void TypeCheckVisitor::check_expr(DotAccessExpr* node, Type* expected) {
   verify_place_expr(node->place_expr.get(),
                     "Cannot use dot access operator '.' on");
 
@@ -632,89 +601,72 @@ void TypeCheckVisitor::check_dot_access_expr(DotAccessExpression* node,
   }
 }
 
-void TypeCheckVisitor::check_slice_type_expr(SliceTypeExpression* node,
-                                             Type* expected) {
+void TypeCheckVisitor::check_expr(SliceTypeExpr* node, Type* expected) {
   throw TypeError(node->source_location,
                   "Attempt to check Slice type expression against type {}",
                   expected->kind());
 }
 
-void TypeCheckVisitor::check_expr(ASTNode* node, Type* expected) {
-  switch (node->kind()) {
-    case NodeKind::IntLiteralExpression:
-      check_expr_int_literal(cast<IntLiteralExpression>(node), expected);
+void TypeCheckVisitor::check_expr(Expression* expr, Type* expected) {
+  switch (expr->expr_kind) {
+    case ExpressionKind::IntLiteral:
+      check_expr(cast_expr<IntLiteralExpr>(expr), expected);
       break;
-    case NodeKind::TypeExpression:
-      check_expr_type_expr(cast<TypeExpression>(node), expected);
+    case ExpressionKind::Type:
+      check_expr(cast_expr<TypeExpr>(expr), expected);
       break;
-    case NodeKind::PointerTypeExpression:
-      check_expr_pointer_type_expr(cast<PointerTypeExpression>(node), expected);
+    case ExpressionKind::PointerType:
+      check_expr(cast_expr<PointerTypeExpr>(expr), expected);
       break;
-    case NodeKind::FunctionCall:
-      check_expr_func_call(cast<FunctionCall>(node), expected);
+    case ExpressionKind::FunctionCall:
+      check_expr(cast_expr<FunctionCallExpr>(expr), expected);
       break;
-    case NodeKind::VariableExpression:
-      check_expr_var_expr(cast<VariableExpression>(node), expected);
+    case ExpressionKind::Variable:
+      check_expr(cast_expr<VariableExpr>(expr), expected);
       break;
-    case NodeKind::BinaryExpression:
-      check_expr_bin_expr(cast<BinaryExpression>(node), expected);
+    case ExpressionKind::Binary:
+      check_expr(cast_expr<BinaryExpr>(expr), expected);
       break;
-    case NodeKind::FloatLiteralExpression:
-      check_expr_float_literal(cast<FloatLiteralExpression>(node), expected);
+    case ExpressionKind::FloatLiteral:
+      check_expr(cast_expr<FloatLiteralExpr>(expr), expected);
       break;
-    case NodeKind::UnaryExpression:
-      check_unary_expr(cast<UnaryExpression>(node), expected);
+    case ExpressionKind::Unary:
+      check_expr(cast_expr<UnaryExpr>(expr), expected);
       break;
-    case NodeKind::AddressOfExpression:
-      check_address_of_expr(cast<AddressOfExpression>(node), expected);
+    case ExpressionKind::AddressOf:
+      check_expr(cast_expr<AddressOfExpr>(expr), expected);
       break;
-    case NodeKind::DereferenceExpression:
-      check_deref_expr(cast<DereferenceExpression>(node), expected);
+    case ExpressionKind::Dereference:
+      check_expr(cast_expr<DereferenceExpr>(expr), expected);
       break;
-    case NodeKind::ArrayTypeExpression:
-      check_array_type_expr(cast<ArrayTypeExpression>(node), expected);
-      break;
-
-    case NodeKind::ArrayLiteralExpression:
-      check_array_literal_expr(cast<ArrayLiteralExpression>(node), expected);
+    case ExpressionKind::ArrayType:
+      check_expr(cast_expr<ArrayTypeExpr>(expr), expected);
       break;
 
-    case NodeKind::ArrayAccessExpression:
-      check_array_access_expr(cast<ArrayAccessExpression>(node), expected);
+    case ExpressionKind::ArrayLiteral:
+      check_expr(cast_expr<ArrayLiteralExpr>(expr), expected);
       break;
 
-    case NodeKind::DotAccessExpression:
-      check_dot_access_expr(cast<DotAccessExpression>(node), expected);
+    case ExpressionKind::ArrayAccess:
+      check_expr(cast_expr<ArrayAccessExpr>(expr), expected);
       break;
 
-    case NodeKind::SliceTypeExpression:
-      check_slice_type_expr(cast<SliceTypeExpression>(node), expected);
+    case ExpressionKind::DotAccess:
+      check_expr(cast_expr<DotAccessExpr>(expr), expected);
       break;
 
-    case NodeKind::CycleStatement:
-    case NodeKind::BreakStatement:
-    case NodeKind::LoopStatement:
-    case NodeKind::BlockStatement:
-    case NodeKind::IfStatement:
-    case NodeKind::ReturnStatement:
-    case NodeKind::ShowStatement:
-    case NodeKind::VariableDeclarationStatement:
-    case NodeKind::VariableAssignmentStatement:
-    case NodeKind::Program:
-    case NodeKind::FunctionDeclaration:
-    case NodeKind::FunctionParameterStatement:
-      throw TypeError(node->source_location,
-                      "Shouldn't ever call check on a statement...");
+    case ExpressionKind::SliceType:
+      check_expr(cast_expr<SliceTypeExpr>(expr), expected);
+      break;
   }
 }
 
-auto TypeCheckVisitor::infer_expr_int_literal(IntLiteralExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(IntLiteralExpr* node) -> Type* {
   node->resolved_type = context->type_interner.get_int_literal();
   return node->resolved_type;
 }
 
-auto TypeCheckVisitor::infer_expr_type_expr(TypeExpression* node) -> Type* {
+auto TypeCheckVisitor::infer_expr(TypeExpr* node) -> Type* {
   auto result = context->type_interner.from_str(node->name);
   if (result == nullptr) {
     throw TypeError(node->source_location, "Type {} is not built in",
@@ -724,26 +676,24 @@ auto TypeCheckVisitor::infer_expr_type_expr(TypeExpression* node) -> Type* {
   return result;
 }
 
-auto TypeCheckVisitor::infer_expr_pointer_type_expr(PointerTypeExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(PointerTypeExpr* node) -> Type* {
   auto base = infer_expr(node->base_type.get());
   auto pointer_type = context->type_interner.get_pointer(base);
 
   return pointer_type;
 }
 
-auto TypeCheckVisitor::infer_array_type_expr(ArrayTypeExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(ArrayTypeExpr* node) -> Type* {
   auto base = infer_expr(node->base_type.get());
 
   check_expr(node->size.get(), context->type_interner.get_int64());
-  auto size = cast<IntLiteralExpression>(node->size.get());
+  auto size = cast_expr<IntLiteralExpr>(node->size.get());
 
   return context->type_interner.get_array(size->value.convert_to<uint64_t>(),
                                           base);
 }
 
-auto TypeCheckVisitor::infer_expr_func_call(FunctionCall* node) -> Type* {
+auto TypeCheckVisitor::infer_expr(FunctionCallExpr* node) -> Type* {
   auto it = function_map.find(node->name);
   if (it == function_map.end()) {
     throw TypeError(node->source_location, "Call to undefined function \"{}\"",
@@ -756,7 +706,7 @@ auto TypeCheckVisitor::infer_expr_func_call(FunctionCall* node) -> Type* {
   return target_func->return_type;
 }
 
-auto TypeCheckVisitor::infer_expr_var_expr(VariableExpression* node) -> Type* {
+auto TypeCheckVisitor::infer_expr(VariableExpr* node) -> Type* {
   auto found = variable_scope_stack.find(node->name);
   if (found == nullptr) {
     throw TypeError(node->source_location, "Usage of undefined variable \"{}\"",
@@ -771,9 +721,8 @@ auto TypeCheckVisitor::infer_expr_var_expr(VariableExpression* node) -> Type* {
 If a literal is involved, resolve to either concrete type or the best matching
 literal
  */
-auto TypeCheckVisitor::resolve_literal_pair(const BinaryExpression* bin,
-                                            Type** left, Type** right)
-    -> Type* {
+auto TypeCheckVisitor::resolve_literal_pair(const BinaryExpr* bin, Type** left,
+                                            Type** right) -> Type* {
   auto it = LITERAL_PROMOTION_MAP.find(
       Pair{.left = (*left)->kind(), .right = (*right)->kind()});
   if (it == LITERAL_PROMOTION_MAP.end()) {
@@ -803,7 +752,7 @@ auto TypeCheckVisitor::resolve_literal_pair(const BinaryExpression* bin,
   return found;
 }
 
-auto TypeCheckVisitor::infer_expr_bin_expr(BinaryExpression* node) -> Type* {
+auto TypeCheckVisitor::infer_expr(BinaryExpr* node) -> Type* {
   auto left = infer_expr(node->lhs.get());
   auto right = infer_expr(node->rhs.get());
 
@@ -851,12 +800,11 @@ auto TypeCheckVisitor::infer_expr_bin_expr(BinaryExpression* node) -> Type* {
   return resolved_type;
 }
 
-auto TypeCheckVisitor::infer_expr_float_literal(FloatLiteralExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(FloatLiteralExpr* node) -> Type* {
   return context->type_interner.get_float_literal();
 }
 
-auto TypeCheckVisitor::infer_unary_expr(UnaryExpression* node) -> Type* {
+auto TypeCheckVisitor::infer_expr(UnaryExpr* node) -> Type* {
   node->resolved_type = infer_expr(node->operand.get());
 
   auto rule = unary_op_rule(node->op);
@@ -869,8 +817,7 @@ auto TypeCheckVisitor::infer_unary_expr(UnaryExpression* node) -> Type* {
   return node->resolved_type;
 }
 
-auto TypeCheckVisitor::infer_address_of_expr(AddressOfExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(AddressOfExpr* node) -> Type* {
   verify_place_expr(node->place_expr.get(),
                     "Cannot use address of operator '&' on");
 
@@ -891,7 +838,7 @@ auto TypeCheckVisitor::infer_address_of_expr(AddressOfExpression* node)
   return type;
 }
 
-auto TypeCheckVisitor::infer_deref_expr(DereferenceExpression* node) -> Type* {
+auto TypeCheckVisitor::infer_expr(DereferenceExpr* node) -> Type* {
   auto ptr = infer_expr(node->pointer.get());
   if (ptr->kind() != TypeKind::Pointer) {
     throw TypeError(node->source_location,
@@ -907,8 +854,7 @@ auto TypeCheckVisitor::infer_deref_expr(DereferenceExpression* node) -> Type* {
   return ptr_type->base;
 }
 
-auto TypeCheckVisitor::infer_array_literal_expr(ArrayLiteralExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(ArrayLiteralExpr* node) -> Type* {
   if (node->elements.size() == 0) {
     throw TypeError(
         node->source_location,
@@ -951,8 +897,7 @@ auto TypeCheckVisitor::infer_array_literal_expr(ArrayLiteralExpression* node)
   return node->array_type;
 }
 
-auto TypeCheckVisitor::infer_array_access_expr(ArrayAccessExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(ArrayAccessExpr* node) -> Type* {
   verify_place_expr(node->place_expr.get(),
                     "Cannot use array access operator '[]' on");
 
@@ -969,8 +914,8 @@ auto TypeCheckVisitor::infer_array_access_expr(ArrayAccessExpression* node)
 
   auto array_type = cast<ArrayType>(array);
 
-  if (node->index_value->kind() == NodeKind::IntLiteralExpression) {
-    auto index = cast<IntLiteralExpression>(node->index_value.get());
+  if (node->index_value->expr_kind == ExpressionKind::IntLiteral) {
+    auto index = cast_expr<IntLiteralExpr>(node->index_value.get());
     if (index->value >= array_type->size) {
       throw TypeError(node->source_location,
                       "Array size is {}, attempted to index outside that range "
@@ -984,8 +929,7 @@ auto TypeCheckVisitor::infer_array_access_expr(ArrayAccessExpression* node)
   return array_type->base;
 }
 
-auto TypeCheckVisitor::infer_dot_access_expr(DotAccessExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(DotAccessExpr* node) -> Type* {
   verify_place_expr(node->place_expr.get(),
                     "Cannot use dot access operator '.' on");
 
@@ -1007,87 +951,70 @@ auto TypeCheckVisitor::infer_dot_access_expr(DotAccessExpression* node)
   }
 }
 
-auto TypeCheckVisitor::infer_slice_type_expr(SliceTypeExpression* node)
-    -> Type* {
+auto TypeCheckVisitor::infer_expr(SliceTypeExpr* node) -> Type* {
   auto base = infer_expr(node->base_type.get());
   auto slice_type = context->type_interner.get_slice(base);
 
   return slice_type;
 }
 
-auto TypeCheckVisitor::infer_expr(ASTNode* node) -> Type* {
-  switch (node->kind()) {
-    case NodeKind::IntLiteralExpression:
-      return infer_expr_int_literal(cast<IntLiteralExpression>(node));
-    case NodeKind::TypeExpression:
-      return infer_expr_type_expr(cast<TypeExpression>(node));
-    case NodeKind::PointerTypeExpression:
-      return infer_expr_pointer_type_expr(cast<PointerTypeExpression>(node));
-    case NodeKind::FunctionCall:
-      return infer_expr_func_call(cast<FunctionCall>(node));
-    case NodeKind::VariableExpression:
-      return infer_expr_var_expr(cast<VariableExpression>(node));
-    case NodeKind::BinaryExpression:
-      return infer_expr_bin_expr(cast<BinaryExpression>(node));
-    case NodeKind::FloatLiteralExpression:
-      return infer_expr_float_literal(cast<FloatLiteralExpression>(node));
-    case NodeKind::UnaryExpression:
-      return infer_unary_expr(cast<UnaryExpression>(node));
-    case NodeKind::AddressOfExpression:
-      return infer_address_of_expr(cast<AddressOfExpression>(node));
-    case NodeKind::DereferenceExpression:
-      return infer_deref_expr(cast<DereferenceExpression>(node));
-    case NodeKind::ArrayTypeExpression:
-      return infer_array_type_expr(cast<ArrayTypeExpression>(node));
-    case NodeKind::ArrayLiteralExpression:
-      return infer_array_literal_expr(cast<ArrayLiteralExpression>(node));
-    case NodeKind::ArrayAccessExpression:
-      return infer_array_access_expr(cast<ArrayAccessExpression>(node));
-    case NodeKind::DotAccessExpression:
-      return infer_dot_access_expr(cast<DotAccessExpression>(node));
-    case NodeKind::SliceTypeExpression:
-      return infer_slice_type_expr(cast<SliceTypeExpression>(node));
-
-    case NodeKind::CycleStatement:
-    case NodeKind::BreakStatement:
-    case NodeKind::LoopStatement:
-    case NodeKind::IfStatement:
-    case NodeKind::BlockStatement:
-    case NodeKind::ReturnStatement:
-    case NodeKind::ShowStatement:
-    case NodeKind::VariableDeclarationStatement:
-    case NodeKind::VariableAssignmentStatement:
-    case NodeKind::Program:
-    case NodeKind::FunctionDeclaration:
-    case NodeKind::FunctionParameterStatement:
-      throw TypeError(node->source_location,
-                      "Shouldn't ever call check on a statement...");
+auto TypeCheckVisitor::infer_expr(Expression* expr) -> Type* {
+  switch (expr->expr_kind) {
+    case ExpressionKind::IntLiteral:
+      return infer_expr(cast_expr<IntLiteralExpr>(expr));
+    case ExpressionKind::Type:
+      return infer_expr(cast_expr<TypeExpr>(expr));
+    case ExpressionKind::PointerType:
+      return infer_expr(cast_expr<PointerTypeExpr>(expr));
+    case ExpressionKind::FunctionCall:
+      return infer_expr(cast_expr<FunctionCallExpr>(expr));
+    case ExpressionKind::Variable:
+      return infer_expr(cast_expr<VariableExpr>(expr));
+    case ExpressionKind::Binary:
+      return infer_expr(cast_expr<BinaryExpr>(expr));
+    case ExpressionKind::FloatLiteral:
+      return infer_expr(cast_expr<FloatLiteralExpr>(expr));
+    case ExpressionKind::Unary:
+      return infer_expr(cast_expr<UnaryExpr>(expr));
+    case ExpressionKind::AddressOf:
+      return infer_expr(cast_expr<AddressOfExpr>(expr));
+    case ExpressionKind::Dereference:
+      return infer_expr(cast_expr<DereferenceExpr>(expr));
+    case ExpressionKind::ArrayType:
+      return infer_expr(cast_expr<ArrayTypeExpr>(expr));
+    case ExpressionKind::ArrayLiteral:
+      return infer_expr(cast_expr<ArrayLiteralExpr>(expr));
+    case ExpressionKind::ArrayAccess:
+      return infer_expr(cast_expr<ArrayAccessExpr>(expr));
+    case ExpressionKind::DotAccess:
+      return infer_expr(cast_expr<DotAccessExpr>(expr));
+    case ExpressionKind::SliceType:
+      return infer_expr(cast_expr<SliceTypeExpr>(expr));
   }
 }
 
-void TypeCheckVisitor::visit_statement_loop(LoopStatement* loop) {
+void TypeCheckVisitor::visit_statement(LoopStmt* loop) {
   loop_depth += 1;
 
-  visit_statement_node(loop->body.get());
+  visit_statement(loop->body.get());
 
   loop_depth -= 1;
 }
 
-void TypeCheckVisitor::visit_statement_break(BreakStatement* brk) {
+void TypeCheckVisitor::visit_statement(BreakStmt* brk) {
   if (loop_depth == 0) {
     throw TypeError(brk->source_location,
                     "Break statement cannot appear outside a loop");
   }
 }
 
-void TypeCheckVisitor::visit_statement_cycle(CycleStatement* cycle) {
+void TypeCheckVisitor::visit_statement(CycleStmt* cycle) {
   if (loop_depth == 0) {
     throw TypeError(cycle->source_location,
                     "Cycle statement cannot appear outside a loop");
   }
 }
 
-void TypeCheckVisitor::visit_statement_param(
-    FunctionParameterStatement* param) {
+void TypeCheckVisitor::visit_statement(FunctionParameterStmt* param) {
   param->type = infer_expr(param->type_identifier.get());
 }

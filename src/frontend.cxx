@@ -30,16 +30,16 @@ void compile(const std::string& filename, bool output_llvm, bool output_tokens,
 
   TypeCheckVisitor type_checker(&context);
 
-  type_checker.visit_statement_node(context.root.get());
+  type_checker.visit_statement(context.root.get());
 
   if (output_ast) {
     PrintVisitor v;
-    context.root->accept(v);
+    v.visit(context.root.get());
     std::cout << v.printer.to_string() << '\n';
   }
 
   CodegenVisitor codegen(&context);
-  context.root->accept(codegen);
+  codegen.visit(context.root.get());
 
   if (output_llvm) codegen.output_llvm(filename);
 

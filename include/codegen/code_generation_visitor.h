@@ -15,7 +15,7 @@
 
 #include <optional>
 
-#include "ast.h"
+#include "ast_rewrite.h"
 #include "context.h"
 #include "visitor.h"
 
@@ -36,49 +36,48 @@ class LoopBlockStack {
 
 bool is_aggregate_type(Type* type);
 
-class CodegenVisitor : public Visitor {
+class CodegenVisitor {
  public:
   CodegenVisitor(Context* context);
   virtual ~CodegenVisitor() = default;
-  void visit(BinaryExpression& expr) override;
-  void visit(FloatLiteralExpression& expr) override;
-  void visit(VariableExpression& expr) override;
-  void visit(Program& expr) override;
-  void visit(VariableDeclarationStatement& stmt) override;
-  void visit(VariableAssignmentStatement& stmt) override;
-  void visit(ShowStatement& stmt) override;
-  void visit(FunctionDeclaration& stmt) override;
-  void visit(FunctionCall& stmt) override;
-  void visit(ReturnStatement& stmt) override;
-  void visit(TypeExpression& stmt) override;
-  void visit(IntLiteralExpression& stmt) override;
-  void visit(IfStatement& stmt) override;
-  void visit(BlockStatement& block_stmt) override;
-  void visit(LoopStatement& loop) override;
-  void visit(BreakStatement& brk) override;
-  void visit(CycleStatement& cycle) override;
-  void visit(PointerTypeExpression& ptr) override;
-  void visit(UnaryExpression& unary_expr) override;
-  void visit(AddressOfExpression& addr) override;
-  void visit(DereferenceExpression& addr) override;
-  void visit(FunctionParameterStatement& param) override;
-  void visit(ArrayTypeExpression& arr) override;
-  void visit(ArrayLiteralExpression& array) override;
-  void visit(ArrayAccessExpression& access) override;
-  void visit(DotAccessExpression& access) override;
-  void visit(SliceTypeExpression& slice) override;
+  void visit(Statement* stmt);
+  void visit(ProgramStmt* stmt);
+  void visit(FunctionDeclarationStmt* stmt);
+  void visit(VariableDeclarationStmt* stmt);
+  void visit(VariableAssignmentStmt* stmt);
+  void visit(ShowStmt* stmt);
+  void visit(ReturnStmt* stmt);
+  void visit(IfStmt* stmt);
+  void visit(BlockStmt* stmt);
+  void visit(LoopStmt* stmt);
+  void visit(BreakStmt* stmt);
+  void visit(CycleStmt* stmt);
+  void visit(FunctionParameterStmt* stmt);
+  void visit(ExpressionStmt* stmt);
 
-  void emit_and_store(Type* value_type, ASTNode* node,
+  auto emit_value(Expression* expr) -> llvm::Value*;
+  auto emit_value(FunctionCallExpr* expr) -> llvm::Value*;
+  auto emit_value(IntLiteralExpr* expr) -> llvm::Value*;
+  auto emit_value(BinaryExpr* expr) -> llvm::Value*;
+  auto emit_value(FloatLiteralExpr* expr) -> llvm::Value*;
+  auto emit_value(VariableExpr* expr) -> llvm::Value*;
+  auto emit_value(UnaryExpr* expr) -> llvm::Value*;
+  auto emit_value(AddressOfExpr* expr) -> llvm::Value*;
+  auto emit_value(DereferenceExpr* expr) -> llvm::Value*;
+  auto emit_value(ArrayLiteralExpr* expr) -> llvm::Value*;
+  auto emit_value(ArrayAccessExpr* expr) -> llvm::Value*;
+  auto emit_value(DotAccessExpr* expr) -> llvm::Value*;
+
+  void emit_aggregate(Expression* expr, llvm::Value* destination);
+  void emit_aggregate(ArrayLiteralExpr* node, llvm::Value* destination);
+  void emit_aggregate(AddressOfExpr* node, llvm::Value* destination);
+  void emit_aggregate(VariableExpr* node, llvm::Value* destination);
+
+  auto emit_address(Expression* expr) -> llvm::Value*;
+  auto emit_array_access_address(ArrayAccessExpr* access) -> llvm::Value*;
+
+  void emit_and_store(Type* value_type, Expression* expr,
                       llvm::Value* destination);
-  void emit_aggregate(ASTNode* node, llvm::Value* destination);
-  void emit_aggregate(ArrayLiteralExpression* node, llvm::Value* destination);
-  void emit_aggregate(AddressOfExpression* node, llvm::Value* destination);
-  void emit_aggregate(VariableExpression* node, llvm::Value* destination);
-
-  auto emit_address(ASTNode* addr) -> llvm::Value*;
-  auto emit_array_access_address(ArrayAccessExpression* access) -> llvm::Value*;
-  auto emit_value(ASTNode* node) -> llvm::Value*;
-  auto emit(ASTNode& expr) -> llvm::Value*;
 
   // llvm helpers
   auto create_alloca(llvm::Type* type, llvm::Value* array_size = nullptr,
@@ -97,9 +96,6 @@ class CodegenVisitor : public Visitor {
 
   LoopBlockStack loop_block_stack;
   Context* context;
-
- private:
-  llvm::Value* result;
 };
 
 #endif  // CODE_GENERATION_VISITOR_H

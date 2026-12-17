@@ -5,7 +5,7 @@
 #include <array>
 #include <string_view>
 
-#include "ast.h"
+#include "ast_rewrite.h"
 #include "lexer.h"
 
 constexpr auto is_builtin_type(std::string_view target) -> bool {
@@ -34,58 +34,59 @@ bool contains(const std::vector<TokenType>& terminators, TokenType token);
 class Parser {
  public:
   Parser(const Tokens& tokens) : tokens(tokens) {}
-  auto parse_top_level() -> std::unique_ptr<ASTNode>;
+  auto parse_top_level() -> std::unique_ptr<Statement>;
 
  private:
   void advance();
   auto peek() -> const Token&;
   auto consume(TokenType expected) -> const Token&;
 
-  auto parse_primary_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_paren_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_float_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_identifier_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_function_call_expression(Token& name) -> std::unique_ptr<ASTNode>;
-  auto parse_identifier_statement() -> std::unique_ptr<ASTNode>;
-  auto parse_binary_expression(std::unique_ptr<ASTNode> lhs,
+  auto parse_primary_expression() -> std::unique_ptr<Expression>;
+  auto parse_paren_expression() -> std::unique_ptr<Expression>;
+  auto parse_float_expression() -> std::unique_ptr<Expression>;
+  auto parse_identifier_expression() -> std::unique_ptr<Expression>;
+  auto parse_function_call_expression(Token& name)
+      -> std::unique_ptr<Expression>;
+  auto parse_binary_expression(std::unique_ptr<Expression> lhs,
                                int32_t min_precedence)
-      -> std::unique_ptr<ASTNode>;
-
-  auto parse_expression(int32_t binding_power_min) -> std::unique_ptr<ASTNode>;
-  auto parse_statement() -> std::unique_ptr<ASTNode>;
-  auto parse_variable_declaration(Token& name) -> std::unique_ptr<ASTNode>;
-  auto parse_variable_assignment() -> std::unique_ptr<ASTNode>;
-  auto parse_show_statement() -> std::unique_ptr<ASTNode>;
-  auto parse_function_declaration() -> std::unique_ptr<ASTNode>;
-  auto parse_return_statement() -> std::unique_ptr<ASTNode>;
-  auto parse_type_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_identifier_type_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_pointer_type_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_array_type_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_slice_type_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_int_expression() -> std::unique_ptr<ASTNode>;
-  auto parse_if_statement() -> std::unique_ptr<ASTNode>;
-  auto parse_if() -> std::unique_ptr<ASTNode>;
-  auto parse_block_statement(const std::vector<TokenType>& terminators)
-      -> std::unique_ptr<ASTNode>;
-
-  auto parse_loop() -> std::unique_ptr<ASTNode>;
-  auto parse_break_statement() -> std::unique_ptr<ASTNode>;
-  auto parse_cycle_statement() -> std::unique_ptr<ASTNode>;
+      -> std::unique_ptr<Expression>;
+  auto parse_expression(int32_t binding_power_min)
+      -> std::unique_ptr<Expression>;
+  auto parse_type_expression() -> std::unique_ptr<Expression>;
+  auto parse_identifier_type_expression() -> std::unique_ptr<Expression>;
+  auto parse_pointer_type_expression() -> std::unique_ptr<Expression>;
+  auto parse_array_type_expression() -> std::unique_ptr<Expression>;
+  auto parse_slice_type_expression() -> std::unique_ptr<Expression>;
+  auto parse_int_expression() -> std::unique_ptr<Expression>;
   auto parse_prefix_expression(int32_t binding_power_min)
-      -> std::unique_ptr<ASTNode>;
-  auto make_postfix_expression(std::unique_ptr<ASTNode> lhs)
-      -> std::unique_ptr<ASTNode>;
+      -> std::unique_ptr<Expression>;
+  auto make_postfix_expression(std::unique_ptr<Expression> lhs)
+      -> std::unique_ptr<Expression>;
   auto parse_unary_expression(int32_t binding_power_min)
-      -> std::unique_ptr<ASTNode>;
+      -> std::unique_ptr<Expression>;
   auto parse_address_of_expression(int32_t binding_power_min)
-      -> std::unique_ptr<ASTNode>;
-  auto parse_param() -> std::unique_ptr<ASTNode>;
-  auto parse_array_literal() -> std::unique_ptr<ASTNode>;
+      -> std::unique_ptr<Expression>;
+  auto parse_array_literal() -> std::unique_ptr<Expression>;
+
+  auto parse_identifier_statement() -> std::unique_ptr<Statement>;
+  auto parse_statement() -> std::unique_ptr<Statement>;
+  auto parse_variable_declaration(Token& name) -> std::unique_ptr<Statement>;
+  auto parse_variable_assignment() -> std::unique_ptr<Statement>;
+  auto parse_show_statement() -> std::unique_ptr<Statement>;
+  auto parse_function_declaration() -> std::unique_ptr<Statement>;
+  auto parse_return_statement() -> std::unique_ptr<Statement>;
+  auto parse_if_statement() -> std::unique_ptr<Statement>;
+  auto parse_if() -> std::unique_ptr<Statement>;
+  auto parse_block_statement(const std::vector<TokenType>& terminators)
+      -> std::unique_ptr<Statement>;
+  auto parse_loop() -> std::unique_ptr<Statement>;
+  auto parse_break_statement() -> std::unique_ptr<Statement>;
+  auto parse_cycle_statement() -> std::unique_ptr<Statement>;
+  auto parse_param() -> std::unique_ptr<Statement>;
 
   // vars
   const Tokens& tokens;
-  const FunctionDeclaration* current_function = nullptr;
+  const FunctionDeclarationStmt* current_function = nullptr;
   std::size_t index = 0;
 };
 

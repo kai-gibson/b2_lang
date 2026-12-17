@@ -2,7 +2,7 @@
 
 #include "compile_error.h"
 
-auto emit_int_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
+auto emit_int_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                      llvm::Value* left, llvm::Value* right, bool is_signed)
     -> llvm::Value* {
   switch (expr.op) {
@@ -38,7 +38,7 @@ auto emit_int_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
   }
 }
 
-auto emit_float_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
+auto emit_float_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                        llvm::Value* left, llvm::Value* right) -> llvm::Value* {
   switch (expr.op) {
     case BinaryOperation::Add:
@@ -68,7 +68,7 @@ auto emit_float_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
   }
 }
 
-auto emit_bool_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
+auto emit_bool_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                       llvm::Value* left, llvm::Value* right) -> llvm::Value* {
   switch (expr.op) {
     case BinaryOperation::Equal:
@@ -86,7 +86,7 @@ auto emit_bool_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
   }
 }
 
-auto emit_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
+auto emit_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                  llvm::Value* left, llvm::Value* right) -> llvm::Value* {
   auto type_flags = expr.operand_type->flags();
 
@@ -104,7 +104,7 @@ auto emit_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
   }
 }
 
-auto emit_int_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
+auto emit_int_unary(llvm::IRBuilder<>& builder, UnaryExpr& expr,
                     llvm::Value* operand) -> llvm::Value* {
   switch (expr.op) {
     case UnaryOperation::Negative:
@@ -116,7 +116,7 @@ auto emit_int_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
   }
 }
 
-auto emit_float_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
+auto emit_float_unary(llvm::IRBuilder<>& builder, UnaryExpr& expr,
                       llvm::Value* operand) -> llvm::Value* {
   switch (expr.op) {
     case UnaryOperation::Negative:
@@ -128,7 +128,7 @@ auto emit_float_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
   }
 }
 
-auto emit_bool_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
+auto emit_bool_unary(llvm::IRBuilder<>& builder, UnaryExpr& expr,
                      llvm::Value* operand) -> llvm::Value* {
   switch (expr.op) {
     case UnaryOperation::Negative:
@@ -140,7 +140,7 @@ auto emit_bool_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
   }
 }
 
-auto emit_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
+auto emit_unary(llvm::IRBuilder<>& builder, UnaryExpr& expr,
                 llvm::Value* operand) -> llvm::Value* {
   auto type_flags = expr.resolved_type->flags();
   if (type_flags.test(TypeFlag::Integer)) {

@@ -1,7 +1,7 @@
 #ifndef TYPE_CHECK_VISITOR_H
 #define TYPE_CHECK_VISITOR_H
 
-#include "ast.h"
+#include "ast_rewrite.h"
 #include "context.h"
 #include "types.h"
 
@@ -104,76 +104,74 @@ class TypeCheckVisitor {
  public:
   TypeCheckVisitor(Context* context) : context(context) {}
 
-  void visit_statement_node(ASTNode* node);
-  void visit_statement_program(Program* prog);
-  void visit_statement_fn_decl(FunctionDeclaration* fn);
-  void visit_statement_var_decl(VariableDeclarationStatement* decl);
-  void visit_statement_if(IfStatement* ifstmt);
-  void visit_statement_block_stmt(BlockStatement* elseifstmt);
-  void visit_statement_var_assign(VariableAssignmentStatement* var);
-  void visit_statement_show(ShowStatement* show);
-  void visit_statement_return(ReturnStatement* ret);
-  void visit_statement_loop(LoopStatement* loop);
-  void visit_statement_break(BreakStatement* brk);
-  void visit_statement_cycle(CycleStatement* cycle);
-  void visit_statement_param(FunctionParameterStatement* param);
+  void visit_statement(Statement* stmt);
+  void visit_statement(ProgramStmt* prog);
+  void visit_statement(FunctionDeclarationStmt* fn);
+  void visit_statement(VariableDeclarationStmt* decl);
+  void visit_statement(IfStmt* ifstmt);
+  void visit_statement(BlockStmt* elseifstmt);
+  void visit_statement(VariableAssignmentStmt* var);
+  void visit_statement(ShowStmt* show);
+  void visit_statement(ReturnStmt* ret);
+  void visit_statement(LoopStmt* loop);
+  void visit_statement(BreakStmt* brk);
+  void visit_statement(CycleStmt* cycle);
+  void visit_statement(FunctionParameterStmt* param);
 
-  void check_expr(ASTNode* node, Type* expected);
-  void check_expr_int_literal(IntLiteralExpression* node, Type* expected);
-  void check_expr_type_expr(TypeExpression* node, Type* expected);
-  void check_expr_pointer_type_expr(PointerTypeExpression* node,
-                                    Type* expected);
-  void check_array_type_expr(ArrayTypeExpression* node, Type* expected);
-  void check_expr_func_call(FunctionCall* node, Type* expected);
-  void check_expr_var_expr(VariableExpression* node, Type* expected);
-  void check_expr_bin_expr(BinaryExpression* node, Type* expected);
-  void check_expr_float_literal(FloatLiteralExpression* node, Type* expected);
-  void check_unary_expr(UnaryExpression* node, Type* expected);
-  void check_address_of_expr(AddressOfExpression* node, Type* expected);
-  void check_deref_expr(DereferenceExpression* node, Type* expected);
-  void check_array_literal_expr(ArrayLiteralExpression* node, Type* expected);
-  void check_array_access_expr(ArrayAccessExpression* node, Type* expected);
-  void check_dot_access_expr(DotAccessExpression* node, Type* expected);
-  void check_slice_type_expr(SliceTypeExpression* node, Type* expected);
+  void check_expr(Expression* expr, Type* expected);
+  void check_expr(IntLiteralExpr* node, Type* expected);
+  void check_expr(TypeExpr* node, Type* expected);
+  void check_expr(PointerTypeExpr* node, Type* expected);
+  void check_expr(ArrayTypeExpr* node, Type* expected);
+  void check_expr(FunctionCallExpr* node, Type* expected);
+  void check_expr(VariableExpr* node, Type* expected);
+  void check_expr(BinaryExpr* node, Type* expected);
+  void check_expr(FloatLiteralExpr* node, Type* expected);
+  void check_expr(UnaryExpr* node, Type* expected);
+  void check_expr(AddressOfExpr* node, Type* expected);
+  void check_expr(DereferenceExpr* node, Type* expected);
+  void check_expr(ArrayLiteralExpr* node, Type* expected);
+  void check_expr(ArrayAccessExpr* node, Type* expected);
+  void check_expr(DotAccessExpr* node, Type* expected);
+  void check_expr(SliceTypeExpr* node, Type* expected);
+  void check_func_args(FunctionCallExpr* call, FunctionType* target_func);
 
-  auto infer_expr(ASTNode* node) -> Type*;
-  auto infer_expr_int_literal(IntLiteralExpression* node) -> Type*;
-  auto infer_expr_type_expr(TypeExpression* node) -> Type*;
-  auto infer_expr_pointer_type_expr(PointerTypeExpression* node) -> Type*;
-  auto infer_array_type_expr(ArrayTypeExpression* node) -> Type*;
-  auto infer_array_literal_expr(ArrayLiteralExpression* node) -> Type*;
-  auto infer_expr_func_call(FunctionCall* node) -> Type*;
-  auto infer_expr_var_expr(VariableExpression* node) -> Type*;
-  auto infer_expr_bin_expr(BinaryExpression* node) -> Type*;
-  auto infer_expr_float_literal(FloatLiteralExpression* node) -> Type*;
-  auto infer_unary_expr(UnaryExpression* node) -> Type*;
-  auto infer_address_of_expr(AddressOfExpression* node) -> Type*;
-  auto infer_deref_expr(DereferenceExpression* node) -> Type*;
-  auto infer_array_access_expr(ArrayAccessExpression* node) -> Type*;
-  auto infer_dot_access_expr(DotAccessExpression* node) -> Type*;
-  auto infer_slice_type_expr(SliceTypeExpression* node) -> Type*;
+  auto infer_expr(Expression* expr) -> Type*;
+  auto infer_expr(IntLiteralExpr* node) -> Type*;
+  auto infer_expr(TypeExpr* node) -> Type*;
+  auto infer_expr(PointerTypeExpr* node) -> Type*;
+  auto infer_expr(ArrayTypeExpr* node) -> Type*;
+  auto infer_expr(ArrayLiteralExpr* node) -> Type*;
+  auto infer_expr(FunctionCallExpr* node) -> Type*;
+  auto infer_expr(VariableExpr* node) -> Type*;
+  auto infer_expr(BinaryExpr* node) -> Type*;
+  auto infer_expr(FloatLiteralExpr* node) -> Type*;
+  auto infer_expr(UnaryExpr* node) -> Type*;
+  auto infer_expr(AddressOfExpr* node) -> Type*;
+  auto infer_expr(DereferenceExpr* node) -> Type*;
+  auto infer_expr(ArrayAccessExpr* node) -> Type*;
+  auto infer_expr(DotAccessExpr* node) -> Type*;
+  auto infer_expr(SliceTypeExpr* node) -> Type*;
 
-  auto block_statement(std::vector<std::unique_ptr<ASTNode>>& statements)
+  auto block_statement(std::vector<std::unique_ptr<Statement>>& statements)
       -> void;
-
-  void check_func_args(FunctionCall* call, FunctionType* target_func);
 
   /// Always resolves to non-literal concrete type
   /// by defaulting literals and pushing them back down.
   /// This is basically the "YOU NEED TO RESOLVE NOW" wrapper.
-  auto infer_expr_top_level(ASTNode* node) -> Type*;
-
-  auto resolve_literal_pair(const BinaryExpression* bin, Type** left,
-                            Type** right) -> Type*;
+  auto infer_expr_top_level(Expression* expr) -> Type*;
+  auto resolve_literal_pair(const BinaryExpr* bin, Type** left, Type** right)
+      -> Type*;
 
   VariableScopeStack variable_scope_stack;
   std::unordered_map<std::string, Type*> function_map;
-  FunctionDeclaration* current_function{};
+  FunctionDeclarationStmt* current_function{};
   uint32_t loop_depth;
 
   Context* context;
 };
 
-auto verify_place_expr(ASTNode* place_expr, std::string_view message) -> void;
+auto verify_place_expr(Expression* place_expr, std::string_view message)
+    -> void;
 
 #endif  // TYPE_CHECK_VISITOR_H

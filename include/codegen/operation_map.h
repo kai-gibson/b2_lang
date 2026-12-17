@@ -4,31 +4,31 @@
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Value.h>
 
-#include "ast.h"
+#include "ast_rewrite.h"
 
-auto emit_int_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
+auto emit_int_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                      llvm::Value* left, llvm::Value* right, bool is_signed)
     -> llvm::Value*;
 
-auto emit_float_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
+auto emit_float_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                        llvm::Value* left, llvm::Value* right) -> llvm::Value*;
 
-auto emit_bool_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
+auto emit_bool_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                       llvm::Value* left, llvm::Value* right) -> llvm::Value*;
 
-auto emit_binary(llvm::IRBuilder<>& builder, BinaryExpression& expr,
+auto emit_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                  llvm::Value* left, llvm::Value* right) -> llvm::Value*;
 
-auto emit_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
+auto emit_unary(llvm::IRBuilder<>& builder, UnaryExpr& expr,
                 llvm::Value* operand) -> llvm::Value*;
 
-auto emit_int_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
+auto emit_int_unary(llvm::IRBuilder<>& builder, UnaryExpr& expr,
                     llvm::Value* operand) -> llvm::Value*;
 
-auto emit_float_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
+auto emit_float_unary(llvm::IRBuilder<>& builder, UnaryExpr& expr,
                       llvm::Value* operand) -> llvm::Value*;
 
-auto emit_bool_unary(llvm::IRBuilder<>& builder, UnaryExpression& expr,
+auto emit_bool_unary(llvm::IRBuilder<>& builder, UnaryExpr& expr,
                      llvm::Value* operand) -> llvm::Value*;
 
 #endif  // OPERATOR_MAP_H

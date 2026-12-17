@@ -16,10 +16,10 @@ auto codegen(const std::string& program) -> std::unique_ptr<CodegenVisitor> {
 
   auto context = Context("test.b", program);
   auto type_checker = TypeCheckVisitor(&context);
-  type_checker.visit_statement_node(root.get());
+  type_checker.visit_statement(root.get());
 
   auto codegen = std::make_unique<CodegenVisitor>(&context);
-  root->accept(*codegen);
+  codegen->visit(root.get());
 
   if (llvm::verifyModule(*codegen->llvm_module, &llvm::errs()))
     throw std::runtime_error("LLVM IR errors detected. See output");

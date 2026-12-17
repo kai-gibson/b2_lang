@@ -4,7 +4,7 @@
 #include <span>
 #include <string>
 
-#include "ast.h"
+#include "ast_rewrite.h"
 #include "lexer.h"
 #include "types.h"
 
@@ -13,7 +13,7 @@ struct Context {
   const std::string& file_data;
 
   std::vector<Token> tokens;
-  std::unique_ptr<ASTNode> root;
+  std::unique_ptr<Statement> root;
 
   std::pmr::monotonic_buffer_resource arena;
   TypeInterner type_interner;

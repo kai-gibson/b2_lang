@@ -8,42 +8,42 @@ namespace bmp = boost::multiprecision;
 #include <magic_enum/magic_enum.hpp>
 using magic_enum::enum_name;
 
-#include "ast.h"
+#include "ast_rewrite.h"
 #include "compile_error.h"
 #include "node.h"
 #include "types.h"
 
 TEST(TypeCheckTest, InfersInt32FromLiteralDecl) {
-  CHECK_EXPR(root, "x = 12");
+  CHECK_STMT(root, "x = 12");
 
-  auto stmt = cast<VariableDeclarationStatement>(root.get());
+  auto stmt = cast_stmt<VariableDeclarationStmt>(root.get());
 
   ASSERT_NE(stmt->declaration_type, nullptr);
   ASSERT_EQ(stmt->declaration_type->kind(), TypeKind::Int32);
 }
 
 TEST(TypeCheckTest, InfersInt32FromLiteralRet) {
-  CHECK_EXPR(root, "return 12");
+  CHECK_STMT(root, "return 12");
 
-  auto stmt = cast<ReturnStatement>(root.get());
+  auto stmt = cast_stmt<ReturnStmt>(root.get());
 
   ASSERT_NE(stmt->expr_type, nullptr);
   ASSERT_EQ(stmt->expr_type->kind(), TypeKind::Int32);
 }
 
 TEST(TypeCheckTest, InfersInt32FromLiteralShow) {
-  CHECK_EXPR(root, "show 12");
+  CHECK_STMT(root, "show 12");
 
-  auto stmt = cast<ShowStatement>(root.get());
+  auto stmt = cast_stmt<ShowStmt>(root.get());
 
   ASSERT_NE(stmt->expr_type, nullptr);
   ASSERT_EQ(stmt->expr_type->kind(), TypeKind::Int32);
 }
 
 TEST(TypeCheckTest, InfersFloat64FromLiteralDecl) {
-  CHECK_EXPR(root, "x = 12.123");
+  CHECK_STMT(root, "x = 12.123");
 
-  auto stmt = cast<VariableDeclarationStatement>(root.get());
+  auto stmt = cast_stmt<VariableDeclarationStmt>(root.get());
 
   ASSERT_NE(stmt->declaration_type, nullptr);
   ASSERT_EQ(stmt->declaration_type->kind(), TypeKind::Float64);
@@ -59,20 +59,20 @@ TEST(TypeCheckTest, ChecksFloat64FromLiteralRet) {
   )");
 
   ASSERT_EQ(fns.size(), 2);
-  auto test_fn = cast<FunctionDeclaration>(fns.at(0).get());
+  auto test_fn = cast_stmt<FunctionDeclarationStmt>(fns.at(0).get());
   ASSERT_EQ(test_fn->resolved_type->return_type->kind(), TypeKind::Float64);
 
-  auto statements = cast<BlockStatement>(test_fn->statements.get());
+  auto statements = cast_stmt<BlockStmt>(test_fn->statements.get());
   ASSERT_EQ(statements->statements.size(), 1);
 
-  auto ret_stmt = cast<ReturnStatement>(statements->statements.at(0).get());
+  auto ret_stmt = cast_stmt<ReturnStmt>(statements->statements.at(0).get());
   ASSERT_EQ(ret_stmt->expr_type->kind(), TypeKind::Float64);
 }
 
 TEST(TypeCheckTest, InfersFloat64FromLiteralShow) {
-  CHECK_EXPR(root, "show 12.1234");
+  CHECK_STMT(root, "show 12.1234");
 
-  auto stmt = cast<ShowStatement>(root.get());
+  auto stmt = cast_stmt<ShowStmt>(root.get());
 
   ASSERT_NE(stmt->expr_type, nullptr);
   ASSERT_EQ(stmt->expr_type->kind(), TypeKind::Float64);
@@ -83,11 +83,11 @@ TEST(TypeCheckTest, InfersInt64FromLiteralBinaryExpr) {
 
   ASSERT_EQ(stmts.size(), 2);
 
-  auto decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
   ASSERT_NE(decl->declaration_type, nullptr);
   ASSERT_EQ(decl->declaration_type->kind(), TypeKind::Int64);
 
-  auto y_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto y_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_NE(y_decl->declaration_type, nullptr);
   ASSERT_EQ(y_decl->declaration_type->kind(), TypeKind::Int64);
 }
@@ -123,23 +123,23 @@ INSTANTIATE_TEST_SUITE_P(
     }));
 
 TEST_P(CheckExplicitTypeTest, ChecksExplicitType) {
-  CHECK_EXPR(root, GetParam().code);
+  CHECK_STMT(root, GetParam().code);
 
-  auto stmt = cast<VariableDeclarationStatement>(root.get());
+  auto stmt = cast_stmt<VariableDeclarationStmt>(root.get());
 
   ASSERT_NE(stmt->declaration_type, nullptr);
   ASSERT_EQ(stmt->declaration_type->kind(), GetParam().expected);
 }
 
 void test_bool_bin_expr(const std::string& code) {
-  CHECK_EXPR(stmt, code);
+  CHECK_STMT(stmt, code);
 
-  auto decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto decl = cast_stmt<VariableDeclarationStmt>(stmt.get());
   ASSERT_NE(decl->declaration_type, nullptr);
 
   ASSERT_EQ(decl->declaration_type->kind(), TypeKind::Bool);
 
-  auto bin = cast<BinaryExpression>(decl->value.get());
+  auto bin = cast_expr<BinaryExpr>(decl->value.get());
 
   ASSERT_NE(bin->operand_type, nullptr);
   EXPECT_EQ(bin->operand_type->kind(), TypeKind::Int32);
@@ -147,11 +147,11 @@ void test_bool_bin_expr(const std::string& code) {
   ASSERT_NE(bin->resolved_type, nullptr);
   EXPECT_EQ(bin->resolved_type->kind(), TypeKind::Bool);
 
-  auto left = cast<IntLiteralExpression>(bin->lhs.get());
+  auto left = cast_expr<IntLiteralExpr>(bin->lhs.get());
   ASSERT_NE(left->resolved_type, nullptr);
   EXPECT_EQ(left->resolved_type->kind(), TypeKind::Int32);
 
-  auto right = cast<IntLiteralExpression>(bin->rhs.get());
+  auto right = cast_expr<IntLiteralExpr>(bin->rhs.get());
   ASSERT_NE(right->resolved_type, nullptr);
   EXPECT_EQ(right->resolved_type->kind(), TypeKind::Int32);
 }
@@ -172,15 +172,15 @@ TEST(TypeCheckTest, InfersLiteralAgainstConcrete) {
 
   ASSERT_EQ(stmts.size(), 2);
 
-  auto y_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto y_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
 
   ASSERT_NE(y_decl->declaration_type, nullptr);
   ASSERT_EQ(y_decl->declaration_type->kind(), TypeKind::Int64);
 
-  auto bin = cast<BinaryExpression>(y_decl->value.get());
+  auto bin = cast_expr<BinaryExpr>(y_decl->value.get());
 
-  auto left = cast<VariableExpression>(bin->lhs.get());
-  auto right = cast<IntLiteralExpression>(bin->rhs.get());
+  auto left = cast_expr<VariableExpr>(bin->lhs.get());
+  auto right = cast_expr<IntLiteralExpr>(bin->rhs.get());
 
   ASSERT_NE(left->resolved_type, nullptr);
   EXPECT_EQ(left->resolved_type->kind(), TypeKind::Int64);
@@ -197,15 +197,15 @@ TEST(TypeCheckTest, InfersLiteralAgainstConcreteBoolOp) {
 
   ASSERT_EQ(stmts.size(), 2);
 
-  auto y_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto y_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
 
   ASSERT_NE(y_decl->declaration_type, nullptr);
   ASSERT_EQ(y_decl->declaration_type->kind(), TypeKind::Bool);
 
-  auto bin = cast<BinaryExpression>(y_decl->value.get());
+  auto bin = cast_expr<BinaryExpr>(y_decl->value.get());
 
-  auto left = cast<VariableExpression>(bin->lhs.get());
-  auto right = cast<IntLiteralExpression>(bin->rhs.get());
+  auto left = cast_expr<VariableExpr>(bin->lhs.get());
+  auto right = cast_expr<IntLiteralExpr>(bin->rhs.get());
 
   ASSERT_NE(left->resolved_type, nullptr);
   EXPECT_EQ(left->resolved_type->kind(), TypeKind::Int64);
@@ -275,7 +275,7 @@ TEST_P(CheckIntFitsTest, CheckSizedIntFits) {
   using ::testing::Not;
 
   try {
-    CHECK_EXPR(root, stmt_code);
+    CHECK_STMT(root, stmt_code);
     if (!param.success) FAIL() << "Expected out of range to throw";
   } catch (TypeError& e) {
     if (param.success) FAIL() << "Did not expect to throw. Error: " << e.what();
@@ -333,21 +333,21 @@ TEST(TypeCheckTest, ThrowsWhenBreakOutsideLoop) {
 }
 
 TEST(TypeCheckTest, InfersBoolFromNotUnary) {
-  CHECK_EXPR(node, R"(
+  CHECK_STMT(node, R"(
     y = not (1 == 2)
   )");
 
-  auto y_decl = cast<VariableDeclarationStatement>(node.get());
+  auto y_decl = cast_stmt<VariableDeclarationStmt>(node.get());
 
   ASSERT_NE(y_decl->declaration_type, nullptr);
   ASSERT_EQ(y_decl->declaration_type->kind(), TypeKind::Bool);
 
-  auto unary = cast<UnaryExpression>(y_decl->value.get());
+  auto unary = cast_expr<UnaryExpr>(y_decl->value.get());
   ASSERT_EQ(unary->resolved_type->kind(), TypeKind::Bool);
 
-  auto bin = cast<BinaryExpression>(unary->operand.get());
-  auto left = cast<IntLiteralExpression>(bin->lhs.get());
-  auto right = cast<IntLiteralExpression>(bin->rhs.get());
+  auto bin = cast_expr<BinaryExpr>(unary->operand.get());
+  auto left = cast_expr<IntLiteralExpr>(bin->lhs.get());
+  auto right = cast_expr<IntLiteralExpr>(bin->rhs.get());
 
   ASSERT_NE(left->resolved_type, nullptr);
   EXPECT_EQ(left->resolved_type->kind(), TypeKind::Int32);
@@ -357,33 +357,33 @@ TEST(TypeCheckTest, InfersBoolFromNotUnary) {
 }
 
 TEST(TypeCheckTest, InfersInt32FromNegativeLiteral) {
-  CHECK_EXPR(node, "y = -100");
+  CHECK_STMT(node, "y = -100");
 
-  auto y_decl = cast<VariableDeclarationStatement>(node.get());
+  auto y_decl = cast_stmt<VariableDeclarationStmt>(node.get());
 
   ASSERT_NE(y_decl->declaration_type, nullptr);
   ASSERT_EQ(y_decl->declaration_type->kind(), TypeKind::Int32);
 
-  auto unary = cast<UnaryExpression>(y_decl->value.get());
+  auto unary = cast_expr<UnaryExpr>(y_decl->value.get());
   ASSERT_EQ(unary->resolved_type->kind(), TypeKind::Int32);
 
-  auto operand = cast<IntLiteralExpression>(unary->operand.get());
+  auto operand = cast_expr<IntLiteralExpr>(unary->operand.get());
   ASSERT_NE(operand->resolved_type, nullptr);
   EXPECT_EQ(operand->resolved_type->kind(), TypeKind::Int32);
 }
 
 TEST(TypeCheckTest, InfersFloat64FromNegativeLiteral) {
-  CHECK_EXPR(node, "y = -100.0");
+  CHECK_STMT(node, "y = -100.0");
 
-  auto y_decl = cast<VariableDeclarationStatement>(node.get());
+  auto y_decl = cast_stmt<VariableDeclarationStmt>(node.get());
 
   ASSERT_NE(y_decl->declaration_type, nullptr);
   ASSERT_EQ(y_decl->declaration_type->kind(), TypeKind::Float64);
 
-  auto unary = cast<UnaryExpression>(y_decl->value.get());
+  auto unary = cast_expr<UnaryExpr>(y_decl->value.get());
   ASSERT_EQ(unary->resolved_type->kind(), TypeKind::Float64);
 
-  auto operand = cast<FloatLiteralExpression>(unary->operand.get());
+  auto operand = cast_expr<FloatLiteralExpr>(unary->operand.get());
   ASSERT_NE(operand->resolved_type, nullptr);
   EXPECT_EQ(operand->resolved_type->kind(), TypeKind::Float64);
 }
@@ -395,18 +395,18 @@ TEST(TypeCheckTest, ChecksPointerFromAddressUnary) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto x_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
   ASSERT_NE(x_decl->declaration_type, nullptr);
   ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Int32);
 
-  auto ptr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto ptr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_NE(ptr_decl->declaration_type, nullptr);
   ASSERT_EQ(ptr_decl->declaration_type->kind(), TypeKind::Pointer);
 
   auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type);
   ASSERT_EQ(ptr_decl_type->base->kind(), TypeKind::Int32);
 
-  auto addr_of = cast<AddressOfExpression>(ptr_decl->value.get());
+  auto addr_of = cast_expr<AddressOfExpr>(ptr_decl->value.get());
   ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Pointer);
 
   auto addr_of_type = cast<PointerType>(addr_of->resolved_type);
@@ -420,18 +420,18 @@ TEST(TypeCheckTest, InfersPointerFromAddressUnary) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto x_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
   ASSERT_NE(x_decl->declaration_type, nullptr);
   ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Int32);
 
-  auto ptr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto ptr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_NE(ptr_decl->declaration_type, nullptr);
   ASSERT_EQ(ptr_decl->declaration_type->kind(), TypeKind::Pointer);
 
   auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type);
   ASSERT_EQ(ptr_decl_type->base->kind(), TypeKind::Int32);
 
-  auto addr_of = cast<AddressOfExpression>(ptr_decl->value.get());
+  auto addr_of = cast_expr<AddressOfExpr>(ptr_decl->value.get());
   ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Pointer);
 
   auto addr_of_type = cast<PointerType>(addr_of->resolved_type);
@@ -445,18 +445,18 @@ TEST(TypeCheckTest, ChecksSliceFromAddressUnary) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto x_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
   ASSERT_NE(x_decl->declaration_type, nullptr);
   ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Array);
 
-  auto slice_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_NE(slice_decl->declaration_type, nullptr);
   ASSERT_EQ(slice_decl->declaration_type->kind(), TypeKind::Slice);
 
   auto slice_decl_type = cast<SliceType>(slice_decl->declaration_type);
   ASSERT_EQ(slice_decl_type->base->kind(), TypeKind::Int32);
 
-  auto addr_of = cast<AddressOfExpression>(slice_decl->value.get());
+  auto addr_of = cast_expr<AddressOfExpr>(slice_decl->value.get());
   ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Slice);
 
   auto addr_of_type = cast<SliceType>(addr_of->resolved_type);
@@ -470,18 +470,18 @@ TEST(TypeCheckTest, InfersSliceFromAddressUnary) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto x_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
   ASSERT_NE(x_decl->declaration_type, nullptr);
   ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Array);
 
-  auto slice_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_NE(slice_decl->declaration_type, nullptr);
   ASSERT_EQ(slice_decl->declaration_type->kind(), TypeKind::Slice);
 
   auto slice_decl_type = cast<SliceType>(slice_decl->declaration_type);
   ASSERT_EQ(slice_decl_type->base->kind(), TypeKind::Int32);
 
-  auto addr_of = cast<AddressOfExpression>(slice_decl->value.get());
+  auto addr_of = cast_expr<AddressOfExpr>(slice_decl->value.get());
   ASSERT_EQ(addr_of->resolved_type->kind(), TypeKind::Slice);
 
   auto addr_of_type = cast<SliceType>(addr_of->resolved_type);
@@ -497,18 +497,18 @@ TEST(TypeCheckTest, InfersPointerToPointer) {
   )");
 
   ASSERT_EQ(stmts.size(), 4);
-  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto x_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
   ASSERT_NE(x_decl->declaration_type, nullptr);
   ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Int32);
 
-  auto ptr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto ptr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_NE(ptr_decl->declaration_type, nullptr);
   ASSERT_EQ(ptr_decl->declaration_type->kind(), TypeKind::Pointer);
 
   auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type);
   ASSERT_EQ(ptr_decl_type->base->kind(), TypeKind::Int32);
 
-  auto ptr_ptr_decl = cast<VariableDeclarationStatement>(stmts.at(2).get());
+  auto ptr_ptr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(2).get());
   ASSERT_NE(ptr_ptr_decl->declaration_type, nullptr);
   ASSERT_EQ(ptr_ptr_decl->declaration_type->kind(), TypeKind::Pointer);
 
@@ -518,7 +518,7 @@ TEST(TypeCheckTest, InfersPointerToPointer) {
   auto inner_pointer = cast<PointerType>(ptr_ptr_decl_type->base);
   ASSERT_EQ(inner_pointer->base->kind(), TypeKind::Int32);
 
-  auto ret_stmt = cast<ReturnStatement>(stmts.at(3).get());
+  auto ret_stmt = cast_stmt<ReturnStmt>(stmts.at(3).get());
   ASSERT_NE(ret_stmt->expr_type, nullptr);
   ASSERT_EQ(ret_stmt->expr_type->kind(), TypeKind::Int32);
 }
@@ -532,18 +532,18 @@ TEST(TypeCheckTest, ChecksPointerToPointer) {
   )");
 
   ASSERT_EQ(stmts.size(), 4);
-  auto x_decl = cast<VariableDeclarationStatement>(stmts.at(0).get());
+  auto x_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
   ASSERT_NE(x_decl->declaration_type, nullptr);
   ASSERT_EQ(x_decl->declaration_type->kind(), TypeKind::Int32);
 
-  auto ptr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto ptr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_NE(ptr_decl->declaration_type, nullptr);
   ASSERT_EQ(ptr_decl->declaration_type->kind(), TypeKind::Pointer);
 
   auto ptr_decl_type = cast<PointerType>(ptr_decl->declaration_type);
   ASSERT_EQ(ptr_decl_type->base->kind(), TypeKind::Int32);
 
-  auto ptr_ptr_decl = cast<VariableDeclarationStatement>(stmts.at(2).get());
+  auto ptr_ptr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(2).get());
   ASSERT_NE(ptr_ptr_decl->declaration_type, nullptr);
   ASSERT_EQ(ptr_ptr_decl->declaration_type->kind(), TypeKind::Pointer);
 
@@ -553,7 +553,7 @@ TEST(TypeCheckTest, ChecksPointerToPointer) {
   auto inner_pointer = cast<PointerType>(ptr_ptr_decl_type->base);
   ASSERT_EQ(inner_pointer->base->kind(), TypeKind::Int32);
 
-  auto ret_stmt = cast<ReturnStatement>(stmts.at(3).get());
+  auto ret_stmt = cast_stmt<ReturnStmt>(stmts.at(3).get());
   ASSERT_NE(ret_stmt->expr_type, nullptr);
   ASSERT_EQ(ret_stmt->expr_type->kind(), TypeKind::Int32);
 }
@@ -577,7 +577,7 @@ TEST(TypeCheckTest, ThrowsOnNonPointerFromAddressUnary) {
 TEST(TypeCheckTest, ThrowsOnAddressOfValueExpr) {
   CHECK_STMT_THROWS(stmts, R"(ptr: *Int32 = &10)", TypeError&,
                     "Cannot use address of operator '&' on value expression: "
-                    "IntLiteralExpression");
+                    "IntLiteral");
 }
 
 TEST(TypeCheckTest, ThrowsOnNonSliceArrayRef) {
@@ -592,7 +592,7 @@ TEST(TypeCheckTest, ThrowsOnNonSliceArrayRef) {
 TEST(TypeCheckTest, ThrowsOnAddressOfInferValueExpr) {
   CHECK_STMTS_THROWS(stmts, R"(ptr = &10)", TypeError&,
                      "Cannot use address of operator '&' on value expression: "
-                     "IntLiteralExpression");
+                     "IntLiteral");
 }
 
 TEST(TypeCheckTest, ThrowsOnAddressOfWrongPlaceExprType) {
@@ -612,8 +612,8 @@ TEST(TypeCheckTest, InfersInt32FromDeref) {
 
   ASSERT_EQ(stmts.size(), 3);
 
-  auto y_decl = cast<VariableDeclarationStatement>(stmts.at(2).get());
-  auto deref = cast<DereferenceExpression>(y_decl->value.get());
+  auto y_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(2).get());
+  auto deref = cast_expr<DereferenceExpr>(y_decl->value.get());
 
   ASSERT_EQ(deref->resolved_type->kind(), TypeKind::Int32);
 }
@@ -626,7 +626,7 @@ TEST(TypeCheckTest, CreatesArrayType) {
 
   ASSERT_EQ(fns.size(), 2);
 
-  auto arr_fn = cast<FunctionDeclaration>(fns.at(0).get());
+  auto arr_fn = cast_stmt<FunctionDeclarationStmt>(fns.at(0).get());
   auto func_type = arr_fn->resolved_type;
   auto ret_type = func_type->return_type;
 
@@ -636,11 +636,11 @@ TEST(TypeCheckTest, CreatesArrayType) {
 }
 
 TEST(TypeCheckTest, InfersArrayIntLiteral) {
-  CHECK_EXPR(stmt, R"(
+  CHECK_STMT(stmt, R"(
     array = [1, 2, 3]
   )");
 
-  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmt.get());
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Int32);
@@ -653,7 +653,7 @@ TEST(TypeCheckTest, InfersArrayElement) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto elem_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto elem_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_EQ(elem_decl->declaration_type->kind(), TypeKind::Int32);
 }
 
@@ -664,27 +664,27 @@ TEST(TypeCheckTest, ChecksArrayElement) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto elem_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto elem_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   ASSERT_EQ(elem_decl->declaration_type->kind(), TypeKind::Float64);
 }
 
 TEST(TypeCheckTest, InfersArrayFloatLiteral) {
-  CHECK_EXPR(stmt, R"(
+  CHECK_STMT(stmt, R"(
     array = [1.1, 2.2, 3.3]
   )");
 
-  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmt.get());
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Float64);
 }
 
 TEST(TypeCheckTest, InfersArrayFloatMixedLiteral) {
-  CHECK_EXPR(stmt, R"(
+  CHECK_STMT(stmt, R"(
     array = [1, 2, 3.3]
   )");
 
-  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmt.get());
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Float64);
@@ -697,7 +697,7 @@ TEST(TypeCheckTest, InfersArrayInt8) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Int8);
@@ -710,7 +710,7 @@ TEST(TypeCheckTest, InfersArrayInt16) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Int16);
@@ -723,29 +723,29 @@ TEST(TypeCheckTest, InfersArrayInt32) {
   )");
 
   ASSERT_EQ(stmts.size(), 2);
-  auto arr_decl = cast<VariableDeclarationStatement>(stmts.at(1).get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Int32);
 }
 
 TEST(TypeCheckTest, ChecksArrayLiteralInt32) {
-  CHECK_EXPR(stmt, R"(
+  CHECK_STMT(stmt, R"(
     array: [3]Int32 = [1, 2, 3]
   )");
 
-  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmt.get());
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Int32);
 }
 
 TEST(TypeCheckTest, ChecksArrayLiteralInt8) {
-  CHECK_EXPR(stmt, R"(
+  CHECK_STMT(stmt, R"(
     array: [3]Int8 = [1, 2, 3]
   )");
 
-  auto arr_decl = cast<VariableDeclarationStatement>(stmt.get());
+  auto arr_decl = cast_stmt<VariableDeclarationStmt>(stmt.get());
   auto arr_type = cast<ArrayType>(arr_decl->declaration_type);
   ASSERT_EQ(arr_type->size, 3);
   ASSERT_EQ(arr_type->base->kind(), TypeKind::Int8);
@@ -760,8 +760,8 @@ TEST(TypeCheckTest, ChecksInt32FromDeref) {
 
   ASSERT_EQ(stmts.size(), 3);
 
-  auto y_decl = cast<VariableDeclarationStatement>(stmts.at(2).get());
-  auto deref = cast<DereferenceExpression>(y_decl->value.get());
+  auto y_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(2).get());
+  auto deref = cast_expr<DereferenceExpr>(y_decl->value.get());
 
   ASSERT_EQ(deref->resolved_type->kind(), TypeKind::Int32);
 }
@@ -777,16 +777,16 @@ TEST(TypeCheckTest, CanAccessParamsInFuncBody) {
   )");
 
   ASSERT_EQ(fns.size(), 2);
-  auto sum_func = cast<FunctionDeclaration>(fns.at(0).get());
+  auto sum_func = cast_stmt<FunctionDeclarationStmt>(fns.at(0).get());
   ASSERT_EQ(sum_func->parameters.size(), 2);
 
   auto param_a =
-      cast<FunctionParameterStatement>(sum_func->parameters.at(0).get());
+      cast_stmt<FunctionParameterStmt>(sum_func->parameters.at(0).get());
   auto type_a = param_a->type;
   ASSERT_EQ(type_a->kind(), TypeKind::Int32);
 
   auto param_b =
-      cast<FunctionParameterStatement>(sum_func->parameters.at(1).get());
+      cast_stmt<FunctionParameterStmt>(sum_func->parameters.at(1).get());
   auto type_b = param_b->type;
   ASSERT_EQ(type_b->kind(), TypeKind::Int32);
 }
@@ -803,7 +803,7 @@ TEST(TypeCheckTest, ChecksFuncArguments) {
   )");
 
   ASSERT_EQ(fns.size(), 2);
-  auto sum_func = cast<FunctionDeclaration>(fns.at(0).get());
+  auto sum_func = cast_stmt<FunctionDeclarationStmt>(fns.at(0).get());
   ASSERT_EQ(sum_func->parameters.size(), 2);
 
   auto sum_func_type = sum_func->resolved_type;
@@ -814,10 +814,11 @@ TEST(TypeCheckTest, ChecksFuncArguments) {
   ASSERT_EQ(params[0]->kind(), TypeKind::Int32);
   ASSERT_EQ(params[1]->kind(), TypeKind::Int32);
 
-  auto call_expr = cast<FunctionCall>(
-      cast<ReturnStatement>(
-          cast<BlockStatement>(
-              cast<FunctionDeclaration>(fns.at(1).get())->statements.get())
+  auto call_expr = cast_expr<FunctionCallExpr>(
+      cast_stmt<ReturnStmt>(
+          cast_stmt<BlockStmt>(
+              cast_stmt<FunctionDeclarationStmt>(fns.at(1).get())
+                  ->statements.get())
               ->statements.at(0)
               .get())
           ->expr.get());
@@ -825,11 +826,11 @@ TEST(TypeCheckTest, ChecksFuncArguments) {
   ASSERT_EQ(call_expr->arguments.size(), sum_func_type->parameters.size());
 
   auto arg_a =
-      cast<IntLiteralExpression>(call_expr->arguments.at(0).argument.get());
+      cast_expr<IntLiteralExpr>(call_expr->arguments.at(0).argument.get());
   ASSERT_EQ(arg_a->resolved_type, sum_func_type->parameters[0]);
 
   auto arg_b =
-      cast<IntLiteralExpression>(call_expr->arguments.at(1).argument.get());
+      cast_expr<IntLiteralExpr>(call_expr->arguments.at(1).argument.get());
   ASSERT_EQ(arg_b->resolved_type, sum_func_type->parameters[1]);
 }
 
@@ -843,9 +844,8 @@ TEST(TypeCheckTest, ThrowsOnValueExprInAssignment) {
     )");
     ASSERT_TRUE(false);
   } catch (TypeError& e) {
-    ASSERT_THAT(
-        e.what(),
-        HasSubstr("Cannot assign to value expression: IntLiteralExpression"));
+    ASSERT_THAT(e.what(),
+                HasSubstr("Cannot assign to value expression: IntLiteral"));
   }
 }
 

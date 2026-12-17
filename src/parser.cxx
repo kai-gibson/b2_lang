@@ -83,17 +83,17 @@ auto Parser::peek() -> const Token& {
 
 void Parser::advance() { index += 1; }
 
-auto Parser::parse_float_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_float_expression() -> std::unique_ptr<Expression> {
   auto token = peek();
   auto value = std::stod(token.value);
   auto result =
-      std::make_unique<FloatLiteralExpression>(value, token.source_location);
+      std::make_unique<FloatLiteralExpr>(token.source_location, value);
   advance();
 
   return std::move(result);
 }
 
-auto Parser::parse_paren_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_paren_expression() -> std::unique_ptr<Expression> {
   advance();
   auto expr = parse_expression(0);
   if (peek().type != TokenType::RParen) {
@@ -104,11 +104,10 @@ auto Parser::parse_paren_expression() -> std::unique_ptr<ASTNode> {
   return expr;
 }
 
-auto Parser::parse_array_literal() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_array_literal() -> std::unique_ptr<Expression> {
   auto start = consume(TokenType::LSquareBracket);
 
-  auto literal =
-      std::make_unique<ArrayLiteralExpression>(start.source_location);
+  auto literal = std::make_unique<ArrayLiteralExpr>(start.source_location);
 
   while (peek().type != TokenType::RSquareBracket) {
     literal->elements.push_back(parse_expression(0));
@@ -121,11 +120,11 @@ auto Parser::parse_array_literal() -> std::unique_ptr<ASTNode> {
 }
 
 auto Parser::parse_function_call_expression(Token& name)
-    -> std::unique_ptr<ASTNode> {
+    -> std::unique_ptr<Expression> {
   consume(TokenType::LParen);
 
   auto call =
-      std::make_unique<FunctionCall>(name.value, peek().source_location);
+      std::make_unique<FunctionCallExpr>(peek().source_location, name.value);
 
   while (peek().type != TokenType::RParen) {
     call->arguments.push_back(Argument{.argument = parse_expression(0)});
@@ -136,7 +135,7 @@ auto Parser::parse_function_call_expression(Token& name)
   return call;
 }
 
-auto Parser::parse_identifier_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_identifier_expression() -> std::unique_ptr<Expression> {
   auto name = peek();
   advance();
 
@@ -145,11 +144,10 @@ auto Parser::parse_identifier_expression() -> std::unique_ptr<ASTNode> {
     return parse_function_call_expression(name);
   }
 
-  return std::make_unique<VariableExpression>(name.value,
-                                              peek().source_location);
+  return std::make_unique<VariableExpr>(peek().source_location, name.value);
 }
 
-auto Parser::parse_primary_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_primary_expression() -> std::unique_ptr<Expression> {
   switch (peek().type) {
     case TokenType::FloatLiteral:
       return parse_float_expression();
@@ -167,18 +165,17 @@ auto Parser::parse_primary_expression() -> std::unique_ptr<ASTNode> {
   }
 }
 
-auto Parser::parse_int_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_int_expression() -> std::unique_ptr<Expression> {
   auto token = peek();
   auto value = bmp::int128_t(token.value);
-  auto result =
-      std::make_unique<IntLiteralExpression>(value, peek().source_location);
+  auto result = std::make_unique<IntLiteralExpr>(peek().source_location, value);
   advance();
 
   return std::move(result);
 }
 
 auto Parser::parse_prefix_expression(int32_t binding_power_min)
-    -> std::unique_ptr<ASTNode> {
+    -> std::unique_ptr<Expression> {
   switch (peek().type) {
     case TokenType::Minus:
     case TokenType::Not:
@@ -191,14 +188,14 @@ auto Parser::parse_prefix_expression(int32_t binding_power_min)
   }
 }
 
-auto Parser::make_postfix_expression(std::unique_ptr<ASTNode> lhs)
-    -> std::unique_ptr<ASTNode> {
+auto Parser::make_postfix_expression(std::unique_ptr<Expression> lhs)
+    -> std::unique_ptr<Expression> {
   auto token = peek();
   switch (token.type) {
     case TokenType::DotStar: {
       advance();
-      return std::make_unique<DereferenceExpression>(token.source_location,
-                                                     std::move(lhs));
+      return std::make_unique<DereferenceExpr>(token.source_location,
+                                               std::move(lhs));
     }
 
     case TokenType::LSquareBracket: {
@@ -207,7 +204,7 @@ auto Parser::make_postfix_expression(std::unique_ptr<ASTNode> lhs)
 
       consume(TokenType::RSquareBracket);
 
-      return std::make_unique<ArrayAccessExpression>(
+      return std::make_unique<ArrayAccessExpr>(
           start.source_location, std::move(lhs), std::move(index));
     }
 
@@ -215,7 +212,7 @@ auto Parser::make_postfix_expression(std::unique_ptr<ASTNode> lhs)
       auto start = consume(TokenType::Dot);
       auto identifier = consume(TokenType::Identifier);
 
-      return std::make_unique<DotAccessExpression>(
+      return std::make_unique<DotAccessExpr>(
           start.source_location, std::move(lhs), std::move(identifier.value));
     }
 
@@ -226,8 +223,8 @@ auto Parser::make_postfix_expression(std::unique_ptr<ASTNode> lhs)
 }
 
 auto Parser::parse_expression(int32_t binding_power_min)
-    -> std::unique_ptr<ASTNode> {
-  std::unique_ptr<ASTNode> lhs;
+    -> std::unique_ptr<Expression> {
+  std::unique_ptr<Expression> lhs;
 
   if (PREFIX_TOKENS.contains(peek().type)) {
     auto [_, right] = prefix_binding_power(peek().type);
@@ -258,14 +255,14 @@ auto Parser::parse_expression(int32_t binding_power_min)
 
     advance();
     auto rhs = parse_expression(right);
-    lhs = std::make_unique<BinaryExpression>(
-        *binop, std::move(lhs), std::move(rhs), op.source_location);
+    lhs = std::make_unique<BinaryExpr>(op.source_location, *binop,
+                                       std::move(lhs), std::move(rhs));
   }
 
   return lhs;
 }
 
-auto Parser::parse_type_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_type_expression() -> std::unique_ptr<Expression> {
   auto token = peek();
   switch (token.type) {
     case TokenType::Asterisk:
@@ -280,33 +277,33 @@ auto Parser::parse_type_expression() -> std::unique_ptr<ASTNode> {
   }
 }
 
-auto Parser::parse_identifier_type_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_identifier_type_expression() -> std::unique_ptr<Expression> {
   auto [_, name, source_location] = consume(TokenType::Identifier);
 
   if (!is_builtin_type(name)) {
     throw ParseError(source_location, "Unknown type: {}", name);
   }
 
-  return std::make_unique<TypeExpression>(name, source_location);
+  return std::make_unique<TypeExpr>(source_location, name);
 }
 
-auto Parser::parse_pointer_type_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_pointer_type_expression() -> std::unique_ptr<Expression> {
   auto asterisk_token = consume(TokenType::Asterisk);
   auto pointer_type =
-      std::make_unique<PointerTypeExpression>(asterisk_token.source_location);
+      std::make_unique<PointerTypeExpr>(asterisk_token.source_location);
 
   pointer_type->base_type = parse_type_expression();
   return std::move(pointer_type);
 }
 
-auto Parser::parse_array_type_expression() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_array_type_expression() -> std::unique_ptr<Expression> {
   auto location_start = consume(TokenType::LSquareBracket);
 
   if (peek().type == TokenType::RSquareBracket) {
     consume(TokenType::RSquareBracket);
     auto base_type = parse_type_expression();
-    return std::make_unique<SliceTypeExpression>(location_start.source_location,
-                                                 std::move(base_type));
+    return std::make_unique<SliceTypeExpr>(location_start.source_location,
+                                           std::move(base_type));
   }
 
   auto array_size = parse_int_expression();
@@ -314,14 +311,14 @@ auto Parser::parse_array_type_expression() -> std::unique_ptr<ASTNode> {
 
   auto base_type = parse_type_expression();
 
-  return std::make_unique<ArrayTypeExpression>(location_start.source_location,
-                                               std::move(array_size),
-                                               std::move(base_type));
+  return std::make_unique<ArrayTypeExpr>(location_start.source_location,
+                                         std::move(array_size),
+                                         std::move(base_type));
 }
 
 auto Parser::parse_variable_declaration(Token& name)
-    -> std::unique_ptr<ASTNode> {
-  std::unique_ptr<ASTNode> type_identifier = nullptr;
+    -> std::unique_ptr<Statement> {
+  std::unique_ptr<Expression> type_identifier = nullptr;
   // explicitly typed variable
   if (peek().type == TokenType::Colon) {
     advance();
@@ -330,35 +327,37 @@ auto Parser::parse_variable_declaration(Token& name)
   }
 
   consume(TokenType::Assignment);
-  return std::make_unique<VariableDeclarationStatement>(
-      name.value, parse_expression(0), name.source_location,
+  return std::make_unique<VariableDeclarationStmt>(
+      name.source_location, name.value, parse_expression(0),
       std::move(type_identifier));
 };
 
-auto Parser::parse_variable_assignment() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_variable_assignment() -> std::unique_ptr<Statement> {
   auto set = consume(TokenType::Set);
   auto place_expr = parse_expression(0);
 
   consume(TokenType::Assignment);
 
   auto value_expr = parse_expression(0);
-  return std::make_unique<VariableAssignmentStatement>(
-      std::move(place_expr), std::move(value_expr), set.source_location);
+  return std::make_unique<VariableAssignmentStmt>(
+      set.source_location, std::move(place_expr), std::move(value_expr));
 }
 
-auto Parser::parse_show_statement() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_show_statement() -> std::unique_ptr<Statement> {
   auto show = consume(TokenType::Show);
 
-  return std::make_unique<ShowStatement>(parse_expression(0),
-                                         show.source_location);
+  return std::make_unique<ShowStmt>(show.source_location, parse_expression(0));
 }
 
-auto Parser::parse_identifier_statement() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_identifier_statement() -> std::unique_ptr<Statement> {
   auto name = peek();
   advance();
 
   if (peek().type == TokenType::LParen) {
-    return parse_function_call_expression(name);
+    auto call = parse_function_call_expression(name);
+    return std::make_unique<ExpressionStmt>(call->source_location,
+                                            std::move(call));
+
   } else if (peek().type == TokenType::Assignment ||
              peek().type == TokenType::Colon) {
     return parse_variable_declaration(name);
@@ -369,7 +368,7 @@ auto Parser::parse_identifier_statement() -> std::unique_ptr<ASTNode> {
   }
 }
 
-auto Parser::parse_statement() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_statement() -> std::unique_ptr<Statement> {
   switch (peek().type) {
     case TokenType::Identifier:
       return parse_identifier_statement();
@@ -393,22 +392,22 @@ auto Parser::parse_statement() -> std::unique_ptr<ASTNode> {
   }
 };
 
-auto Parser::parse_param() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_param() -> std::unique_ptr<Statement> {
   auto [_, name, source_location] = consume(TokenType::Identifier);
   consume(TokenType::Colon);
   auto type = parse_type_expression();
 
   if (peek().type != TokenType::RParen) consume(TokenType::Comma);
 
-  return std::make_unique<FunctionParameterStatement>(name, std::move(type),
-                                                      source_location);
+  return std::make_unique<FunctionParameterStmt>(source_location, name,
+                                                 std::move(type));
 }
 
-auto Parser::parse_function_declaration() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_function_declaration() -> std::unique_ptr<Statement> {
   consume(TokenType::Function);
   auto [_, name, source_location] = consume(TokenType::Identifier);
 
-  auto func = std::make_unique<FunctionDeclaration>(name, source_location);
+  auto func = std::make_unique<FunctionDeclarationStmt>(source_location, name);
   this->current_function = func.get();
 
   // params
@@ -432,8 +431,8 @@ auto Parser::parse_function_declaration() -> std::unique_ptr<ASTNode> {
   return std::move(func);
 }
 
-auto Parser::parse_top_level() -> std::unique_ptr<ASTNode> {
-  auto program = std::make_unique<Program>();
+auto Parser::parse_top_level() -> std::unique_ptr<Statement> {
+  auto program = std::make_unique<ProgramStmt>(peek().source_location);
 
   while (peek().type != TokenType::EndOfFile) {
     program->functions.push_back(parse_function_declaration());
@@ -442,24 +441,23 @@ auto Parser::parse_top_level() -> std::unique_ptr<ASTNode> {
   return std::move(program);
 }
 
-auto Parser::parse_return_statement() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_return_statement() -> std::unique_ptr<Statement> {
   auto ret = consume(TokenType::Return);
   if (current_function == nullptr) {
     throw ParseError(ret.source_location,
                      "Return statement is not inside a function");
   }
 
-  std::unique_ptr<ASTNode> expr = nullptr;
+  std::unique_ptr<Expression> expr = nullptr;
 
   if (current_function->return_type != nullptr) {
     expr = parse_expression(0);
   }
 
-  return std::make_unique<ReturnStatement>(std::move(expr),
-                                           ret.source_location);
+  return std::make_unique<ReturnStmt>(ret.source_location, std::move(expr));
 }
 
-auto Parser::parse_if_statement() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_if_statement() -> std::unique_ptr<Statement> {
   const Token* start_token = nullptr;
 
   if (peek().type == TokenType::If) {
@@ -468,7 +466,7 @@ auto Parser::parse_if_statement() -> std::unique_ptr<ASTNode> {
     start_token = &consume(TokenType::ElseIf);
   }
 
-  auto if_stmt = std::make_unique<IfStatement>(start_token->source_location);
+  auto if_stmt = std::make_unique<IfStmt>(start_token->source_location);
 
   if_stmt->condition = parse_expression(0);
   if_stmt->if_then = parse_block_statement(IF_TERMINATORS);
@@ -489,8 +487,8 @@ auto Parser::parse_if_statement() -> std::unique_ptr<ASTNode> {
 
 /// Parse statements up to but not including the list of terminators
 auto Parser::parse_block_statement(const std::vector<TokenType>& terminators)
-    -> std::unique_ptr<ASTNode> {
-  auto block = std::make_unique<BlockStatement>(peek().source_location);
+    -> std::unique_ptr<Statement> {
+  auto block = std::make_unique<BlockStmt>(peek().source_location);
 
   while (!contains(terminators, peek().type)) {
     block->statements.push_back(parse_statement());
@@ -499,9 +497,9 @@ auto Parser::parse_block_statement(const std::vector<TokenType>& terminators)
   return std::move(block);
 }
 
-auto Parser::parse_loop() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_loop() -> std::unique_ptr<Statement> {
   auto loc = consume(TokenType::Loop).source_location;
-  auto loop = std::make_unique<LoopStatement>(loc);
+  auto loop = std::make_unique<LoopStmt>(loc);
 
   loop->body = parse_block_statement({TokenType::End});
   consume(TokenType::End);
@@ -509,18 +507,18 @@ auto Parser::parse_loop() -> std::unique_ptr<ASTNode> {
   return std::move(loop);
 }
 
-auto Parser::parse_break_statement() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_break_statement() -> std::unique_ptr<Statement> {
   auto loc = consume(TokenType::Break).source_location;
-  return std::make_unique<BreakStatement>(loc);
+  return std::make_unique<BreakStmt>(loc);
 }
 
-auto Parser::parse_cycle_statement() -> std::unique_ptr<ASTNode> {
+auto Parser::parse_cycle_statement() -> std::unique_ptr<Statement> {
   auto loc = consume(TokenType::Cycle).source_location;
-  return std::make_unique<CycleStatement>(loc);
+  return std::make_unique<CycleStmt>(loc);
 }
 
 auto Parser::parse_unary_expression(int32_t binding_power_min)
-    -> std::unique_ptr<ASTNode> {
+    -> std::unique_ptr<Expression> {
   auto token = peek();
   advance();
 
@@ -530,15 +528,15 @@ auto Parser::parse_unary_expression(int32_t binding_power_min)
                      token.type);
   }
 
-  return std::make_unique<UnaryExpression>(token.source_location, *op,
-                                           parse_expression(binding_power_min));
+  return std::make_unique<UnaryExpr>(token.source_location, *op,
+                                     parse_expression(binding_power_min));
 }
 
 auto Parser::parse_address_of_expression(int32_t binding_power_min)
-    -> std::unique_ptr<ASTNode> {
+    -> std::unique_ptr<Expression> {
   auto token = peek();
   advance();
 
-  return std::make_unique<AddressOfExpression>(
-      token.source_location, parse_expression(binding_power_min));
+  return std::make_unique<AddressOfExpr>(token.source_location,
+                                         parse_expression(binding_power_min));
 }

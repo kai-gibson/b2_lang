@@ -69,12 +69,12 @@ add_library(b2_lib OBJECT
     src/lexer.cxx
     src/file_io.cxx
     src/parser.cxx
-    src/ast.cxx
     src/type_check_visitor.cxx
     src/codegen/code_generation_visitor.cxx
     src/codegen/operation_map.cxx
     src/types.cxx
     src/operation.cxx
+    src/print_visitor.cxx
 )
 
 

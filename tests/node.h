@@ -3,74 +3,55 @@
 
 #include <gtest/gtest.h>
 
-#include <format>
+#include "ast_rewrite.h"
 
-#include "ast.h"
-#include "lexer.h"
-#include "parser.h"
-#include "type_check_visitor.h"
-
-using Nodes = std::vector<std::unique_ptr<ASTNode>>;
-using Node = std::unique_ptr<ASTNode>;
-
-// template <class T>
-// auto cast(Node& node, T&& output) -> void {
-//   auto ptr = dynamic_cast<T*>(node.get());
-//   ASSERT_NE(ptr, nullptr);
-//   output = ptr;
-// }
-//
-// template <class T>
-// auto cast_node(Node& node) -> T* {
-//   auto ptr = dynamic_cast<T*>(node.get());
-//   if (!ptr)
-//     throw std::runtime_error(
-//         std::format("Failed to cast node to type: {}", typeid(T).name()));
-//   return ptr;
-// }
+using Nodes = std::vector<std::unique_ptr<Statement>>;
+using StmtNode = std::unique_ptr<Statement>;
+using ExprNode = std::unique_ptr<Expression>;
 
 auto parse_functions(const std::string& program, Nodes& nodes) -> void;
 
 auto parse_statements(const std::string& body, Nodes& nodes) -> void;
 
-auto parse_simple_expression(const std::string& body, Node& node) -> void;
+auto parse_statement(const std::string& body, StmtNode& node) -> void;
 
 // I would never use this in prod code, but it's great here.
-#define PARSE_EXPR(NAME, EXPR) \
-  Node NAME;                   \
-  ASSERT_NO_FATAL_FAILURE(parse_simple_expression(EXPR, NAME));
+// parser helpers
+#define PARSE_STMT(NAME, PROGRAM) \
+  StmtNode NAME;                  \
+  ASSERT_NO_FATAL_FAILURE(parse_statement(PROGRAM, NAME));
 
-#define PARSE_STMTS(NAME, EXPR) \
+#define PARSE_STMTS(NAME, BODY) \
   Nodes NAME;                   \
-  ASSERT_NO_FATAL_FAILURE(parse_statements(EXPR, NAME));
+  ASSERT_NO_FATAL_FAILURE(parse_statements(BODY, NAME));
 
-#define PARSE_FNS(NAME, EXPR) \
+#define PARSE_FNS(NAME, BODY) \
   Nodes NAME;                 \
-  ASSERT_NO_FATAL_FAILURE(parse_functions(EXPR, NAME));
+  ASSERT_NO_FATAL_FAILURE(parse_functions(BODY, NAME));
 
 auto check_functions(const std::string& program, Nodes& nodes) -> void;
 auto check_statements(const std::string& body, Nodes& nodes) -> void;
-auto check_simple_expression(const std::string& body, Node& node) -> void;
+auto check_statement(const std::string& body, StmtNode& node) -> void;
 
-// I would never use this in prod code, but it's great here.
-#define CHECK_EXPR(NAME, EXPR) \
-  Node NAME;                   \
-  ASSERT_NO_FATAL_FAILURE(check_simple_expression(EXPR, NAME));
+// typecheck helpers
+#define CHECK_STMT(NAME, STMT) \
+  StmtNode NAME;               \
+  ASSERT_NO_FATAL_FAILURE(check_statement(STMT, NAME));
 
-#define CHECK_STMTS(NAME, EXPR) \
+#define CHECK_STMTS(NAME, BODY) \
   Nodes NAME;                   \
-  ASSERT_NO_FATAL_FAILURE(check_statements(EXPR, NAME));
+  ASSERT_NO_FATAL_FAILURE(check_statements(BODY, NAME));
 
-#define CHECK_FNS(NAME, EXPR) \
+#define CHECK_FNS(NAME, BODY) \
   Nodes NAME;                 \
-  ASSERT_NO_FATAL_FAILURE(check_functions(EXPR, NAME));
+  ASSERT_NO_FATAL_FAILURE(check_functions(BODY, NAME));
 
 #define CHECK_STMT_THROWS(NAME, PROGRAM, EXCEPTION_TYPE, EXCEPTION_STR) \
-  Node NAME;                                                            \
+  StmtNode NAME;                                                        \
   using ::testing::HasSubstr;                                           \
   using ::testing::Not;                                                 \
   try {                                                                 \
-    ASSERT_NO_FATAL_FAILURE(check_simple_expression(PROGRAM, NAME));    \
+    ASSERT_NO_FATAL_FAILURE(check_statement(PROGRAM, NAME));            \
   } catch (EXCEPTION_TYPE e) {                                          \
     ASSERT_THAT(e.what(), HasSubstr(EXCEPTION_STR));                    \
   }
