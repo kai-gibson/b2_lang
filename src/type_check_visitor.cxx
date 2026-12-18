@@ -535,40 +535,15 @@ void TypeCheckVisitor::check_expr(ArrayLiteralExpr* node, Type* expected) {
   node->element_type = array_type->base;
 }
 
-void TypeCheckVisitor::check_expr(ArrayAccessExpr* node, Type* expected) {
-  verify_place_expr(node->place_expr.get(),
-                    "Cannot use array access operator '[]' on");
+void TypeCheckVisitor::check_expr(IndexExpr* node, Type* expected) {
+  auto inner_type = infer_array_access(node);
 
-  auto place_type = infer_expr(node->place_expr.get());
-  if (place_type->kind() != TypeKind::Array) {
-    throw TypeError(node->source_location,
-                    "Array access operator '[N]' only applies to array types. "
-                    "Here it was applied to: {}",
-                    place_type->kind());
-  }
-
-  // index needs to be int64
-  check_expr(node->index_value.get(), context->type_interner.get_int64());
-  auto array_type = cast<ArrayType>(place_type);
-
-  if (node->index_value->expr_kind == ExpressionKind::IntLiteral) {
-    auto index = cast_expr<IntLiteralExpr>(node->index_value.get());
-    if (index->value >= array_type->size) {
-      throw TypeError(node->source_location,
-                      "Array size is {}, attempted to index outside that range "
-                      "with literal {}",
-                      array_type->size, index->value.convert_to<uint64_t>());
-    }
-  }
-
-  auto inner_type = array_type->base;
   if (inner_type != expected) {
     throw TypeError(node->source_location,
                     "Expected type {}, got {} from array access expression",
                     expected->kind(), inner_type->kind());
   }
 
-  node->array_type = array_type;
   node->resolved_type = inner_type;
 }
 
@@ -648,7 +623,7 @@ void TypeCheckVisitor::check_expr(Expression* expr, Type* expected) {
       break;
 
     case ExpressionKind::ArrayAccess:
-      check_expr(cast_expr<ArrayAccessExpr>(expr), expected);
+      check_expr(cast_expr<IndexExpr>(expr), expected);
       break;
 
     case ExpressionKind::DotAccess:
@@ -897,36 +872,56 @@ auto TypeCheckVisitor::infer_expr(ArrayLiteralExpr* node) -> Type* {
   return node->array_type;
 }
 
-auto TypeCheckVisitor::infer_expr(ArrayAccessExpr* node) -> Type* {
+auto TypeCheckVisitor::infer_array_access(IndexExpr* node) -> Type* {
   verify_place_expr(node->place_expr.get(),
                     "Cannot use array access operator '[]' on");
 
-  auto array = infer_expr(node->place_expr.get());
-  if (array->kind() != TypeKind::Array) {
-    throw TypeError(node->source_location,
-                    "Array access operator '[N]' only applies to array types. "
-                    "Here it was applied to: {}",
-                    array->kind());
+  auto place_type = infer_expr(node->place_expr.get());
+  if (!place_type->flags().test(TypeFlag::Indexable)) {
+    throw TypeError(
+        node->source_location,
+        "Array access operator '[N]' only applies to indexable types. "
+        "Here it was applied to: {}",
+        place_type->kind());
   }
+
+  node->place_type = place_type;
 
   // index needs to be int64
   check_expr(node->index_value.get(), context->type_interner.get_int64());
 
-  auto array_type = cast<ArrayType>(array);
+  Type* inner_type;
+  if (place_type->kind() == TypeKind::Array) {
+    auto array_type = cast<ArrayType>(place_type);
 
-  if (node->index_value->expr_kind == ExpressionKind::IntLiteral) {
-    auto index = cast_expr<IntLiteralExpr>(node->index_value.get());
-    if (index->value >= array_type->size) {
-      throw TypeError(node->source_location,
-                      "Array size is {}, attempted to index outside that range "
-                      "with literal {}",
-                      array_type->size, index->value.convert_to<uint64_t>());
+    if (node->index_value->expr_kind == ExpressionKind::IntLiteral) {
+      auto index = cast_expr<IntLiteralExpr>(node->index_value.get());
+      if (index->value >= array_type->size) {
+        throw TypeError(
+            node->source_location,
+            "Array size is {}, attempted to index outside that range "
+            "with literal {}",
+            array_type->size, index->value.convert_to<uint64_t>());
+      }
     }
+
+    inner_type = array_type->base;
+  } else if (place_type->kind() == TypeKind::Slice) {
+    auto slice_type = cast<SliceType>(place_type);
+    inner_type = slice_type->base;
+  } else {
+    throw TypeError(node->source_location,
+                    "Access not implemented for type: {}", place_type->kind());
   }
 
-  node->resolved_type = array_type->base;
-  node->array_type = array_type;
-  return array_type->base;
+  return inner_type;
+}
+
+auto TypeCheckVisitor::infer_expr(IndexExpr* node) -> Type* {
+  auto inner_type = infer_array_access(node);
+
+  node->resolved_type = inner_type;
+  return inner_type;
 }
 
 auto TypeCheckVisitor::infer_expr(DotAccessExpr* node) -> Type* {
@@ -985,7 +980,7 @@ auto TypeCheckVisitor::infer_expr(Expression* expr) -> Type* {
     case ExpressionKind::ArrayLiteral:
       return infer_expr(cast_expr<ArrayLiteralExpr>(expr));
     case ExpressionKind::ArrayAccess:
-      return infer_expr(cast_expr<ArrayAccessExpr>(expr));
+      return infer_expr(cast_expr<IndexExpr>(expr));
     case ExpressionKind::DotAccess:
       return infer_expr(cast_expr<DotAccessExpr>(expr));
     case ExpressionKind::SliceType:

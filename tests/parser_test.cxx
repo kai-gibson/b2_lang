@@ -679,7 +679,7 @@ TEST(ParserTest, ParsesArrayLiteralFloatExpr) {
   ASSERT_EQ(z->value, 89.9);
 }
 
-TEST(ParserTest, ParsesArrayAccessExpr) {
+TEST(ParserTest, ParsesIndexExpr) {
   PARSE_STMTS(stmts, R"(
     arr = [1, 2, 3]
     val = arr[1]
@@ -691,7 +691,7 @@ TEST(ParserTest, ParsesArrayAccessExpr) {
   ASSERT_EQ(arr_literal->elements.size(), 3);
 
   auto val_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
-  auto arr_access = cast_expr<ArrayAccessExpr>(val_decl->value.get());
+  auto arr_access = cast_expr<IndexExpr>(val_decl->value.get());
 
   auto place_expr = cast_expr<VariableExpr>(arr_access->place_expr.get());
   ASSERT_EQ(place_expr->name, "arr");

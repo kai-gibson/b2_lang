@@ -86,7 +86,7 @@ struct PrintVisitor {
   void visit(DereferenceExpr* addr);
   void visit(FunctionParameterStmt* param);
   void visit(ArrayLiteralExpr* array);
-  void visit(ArrayAccessExpr* access);
+  void visit(IndexExpr* access);
   void visit(DotAccessExpr* access);
   void visit(SliceTypeExpr* slice);
   void visit(ExpressionStmt* stmt);

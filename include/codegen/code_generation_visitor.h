@@ -64,7 +64,7 @@ class CodegenVisitor {
   auto emit_value(AddressOfExpr* expr) -> llvm::Value*;
   auto emit_value(DereferenceExpr* expr) -> llvm::Value*;
   auto emit_value(ArrayLiteralExpr* expr) -> llvm::Value*;
-  auto emit_value(ArrayAccessExpr* expr) -> llvm::Value*;
+  auto emit_value(IndexExpr* expr) -> llvm::Value*;
   auto emit_value(DotAccessExpr* expr) -> llvm::Value*;
 
   void emit_aggregate(Expression* expr, llvm::Value* destination);
@@ -73,7 +73,7 @@ class CodegenVisitor {
   void emit_aggregate(VariableExpr* node, llvm::Value* destination);
 
   auto emit_address(Expression* expr) -> llvm::Value*;
-  auto emit_array_access_address(ArrayAccessExpr* access) -> llvm::Value*;
+  auto emit_index_address(IndexExpr* access) -> llvm::Value*;
 
   void emit_and_store(Type* value_type, Expression* expr,
                       llvm::Value* destination);
@@ -85,6 +85,10 @@ class CodegenVisitor {
   auto get_llvm_type(SourceLocation source_location, Type* type) -> llvm::Type*;
   void compile();
   void output_llvm(const std::string_view filename);
+
+  enum class SliceField : uint8_t { Ptr, Length };
+  auto get_slice_field(SliceType* slice_type, Expression* place_expr,
+                       SliceField field) -> llvm::Value*;
 
   std::unique_ptr<llvm::LLVMContext> llvm_context;
   std::unique_ptr<llvm::Module> llvm_module;

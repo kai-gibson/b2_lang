@@ -335,17 +335,17 @@ struct ArrayLiteralExpr : Expression {
   std::vector<std::unique_ptr<Expression>> elements;
 };
 
-struct ArrayAccessExpr : Expression {
+struct IndexExpr : Expression {
   static constexpr ExpressionKind KIND = ExpressionKind::ArrayAccess;
-  ArrayAccessExpr(SourceLocation source_location,
-                  std::unique_ptr<Expression> place_expr,
-                  std::unique_ptr<Expression> index_value)
+  IndexExpr(SourceLocation source_location,
+            std::unique_ptr<Expression> place_expr,
+            std::unique_ptr<Expression> index_value)
       : Expression(source_location, KIND),
         place_expr(std::move(place_expr)),
         index_value(std::move(index_value)) {}
 
   Type* resolved_type{};
-  Type* array_type{};
+  Type* place_type{};
   std::unique_ptr<Expression> place_expr;
   std::unique_ptr<Expression> index_value;
 };

@@ -106,7 +106,7 @@ auto CodegenVisitor::emit_value(Expression* expr) -> llvm::Value* {
     case ExpressionKind::ArrayLiteral:
       return emit_value(cast_expr<ArrayLiteralExpr>(expr));
     case ExpressionKind::ArrayAccess:
-      return emit_value(cast_expr<ArrayAccessExpr>(expr));
+      return emit_value(cast_expr<IndexExpr>(expr));
     case ExpressionKind::DotAccess:
       return emit_value(cast_expr<DotAccessExpr>(expr));
     case ExpressionKind::Type:
@@ -663,7 +663,7 @@ auto CodegenVisitor::emit_address(Expression* expr) -> llvm::Value* {
       return alloca;
     }
     case ExpressionKind::ArrayAccess: {
-      return emit_array_access_address(cast_expr<ArrayAccessExpr>(expr));
+      return emit_index_address(cast_expr<IndexExpr>(expr));
     }
     default:
       throw CodegenError(expr->source_location,
@@ -671,18 +671,62 @@ auto CodegenVisitor::emit_address(Expression* expr) -> llvm::Value* {
   }
 }
 
-auto CodegenVisitor::emit_array_access_address(ArrayAccessExpr* access)
+auto CodegenVisitor::get_slice_field(SliceType* slice_type,
+                                     Expression* place_expr, SliceField field)
     -> llvm::Value* {
-  auto place = emit_address(access->place_expr.get());
-  auto index = emit_value(access->index_value.get());
+  auto place_addr = emit_address(place_expr);
 
-  return llvm_builder->CreateInBoundsGEP(
-      get_llvm_type(access->source_location, access->array_type), place,
-      {llvm_builder->getInt64(0), index});
+  switch (field) {
+    case SliceField::Ptr: {
+      auto ptr_type = llvm::PointerType::getUnqual(*llvm_context);
+      auto gep = llvm_builder->CreateStructGEP(
+          get_llvm_type(place_expr->source_location, slice_type), place_addr,
+          0);
+
+      return llvm_builder->CreateLoad(ptr_type, gep);
+    }
+    case SliceField::Length: {
+      auto gep = llvm_builder->CreateStructGEP(
+          get_llvm_type(place_expr->source_location, slice_type), place_addr,
+          1);
+
+      return llvm_builder->CreateLoad(llvm::Type::getInt64Ty(*llvm_context),
+                                      gep);
+    }
+  }
 }
 
-auto CodegenVisitor::emit_value(ArrayAccessExpr* access) -> llvm::Value* {
-  auto addr = emit_array_access_address(access);
+auto CodegenVisitor::emit_index_address(IndexExpr* access) -> llvm::Value* {
+  llvm::Value* place{};
+
+  auto index = emit_value(access->index_value.get());
+
+  switch (access->place_type->kind()) {
+    case TypeKind::Array: {
+      place = emit_address(access->place_expr.get());
+
+      return llvm_builder->CreateInBoundsGEP(
+          get_llvm_type(access->source_location, access->place_type), place,
+          {llvm_builder->getInt64(0), index});
+    }
+    case TypeKind::Slice: {
+      auto slice_type = cast<SliceType>(access->place_type);
+      place = get_slice_field(slice_type, access->place_expr.get(),
+                              SliceField::Ptr);
+
+      return llvm_builder->CreateGEP(
+          get_llvm_type(access->source_location, slice_type->base), place,
+          {index});
+    }
+    default:
+      throw CodegenError(access->source_location,
+                         "Forgot to handle this case. Type: {}",
+                         access->place_type->kind());
+  }
+}
+
+auto CodegenVisitor::emit_value(IndexExpr* access) -> llvm::Value* {
+  auto addr = emit_index_address(access);
   return llvm_builder->CreateLoad(
       get_llvm_type(access->source_location, access->resolved_type), addr);
 }

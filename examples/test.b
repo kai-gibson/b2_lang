@@ -1,7 +1,8 @@
-
 func main() -> Int32
-  arrays = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+  array = [1, 2, 3, 4, 5, 6, 7, 8]
+  slice = &array
 
-  return 0
+  show slice.length
+  show slice[5]
+  return slice[4]
 end
-

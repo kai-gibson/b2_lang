@@ -131,7 +131,7 @@ class TypeCheckVisitor {
   void check_expr(AddressOfExpr* node, Type* expected);
   void check_expr(DereferenceExpr* node, Type* expected);
   void check_expr(ArrayLiteralExpr* node, Type* expected);
-  void check_expr(ArrayAccessExpr* node, Type* expected);
+  void check_expr(IndexExpr* node, Type* expected);
   void check_expr(DotAccessExpr* node, Type* expected);
   void check_expr(SliceTypeExpr* node, Type* expected);
   void check_func_args(FunctionCallExpr* call, FunctionType* target_func);
@@ -149,7 +149,7 @@ class TypeCheckVisitor {
   auto infer_expr(UnaryExpr* node) -> Type*;
   auto infer_expr(AddressOfExpr* node) -> Type*;
   auto infer_expr(DereferenceExpr* node) -> Type*;
-  auto infer_expr(ArrayAccessExpr* node) -> Type*;
+  auto infer_expr(IndexExpr* node) -> Type*;
   auto infer_expr(DotAccessExpr* node) -> Type*;
   auto infer_expr(SliceTypeExpr* node) -> Type*;
 
@@ -160,8 +160,10 @@ class TypeCheckVisitor {
   /// by defaulting literals and pushing them back down.
   /// This is basically the "YOU NEED TO RESOLVE NOW" wrapper.
   auto infer_expr_top_level(Expression* expr) -> Type*;
+
   auto resolve_literal_pair(const BinaryExpr* bin, Type** left, Type** right)
       -> Type*;
+  auto infer_array_access(IndexExpr* node) -> Type*;
 
   VariableScopeStack variable_scope_stack;
   std::unordered_map<std::string, Type*> function_map;

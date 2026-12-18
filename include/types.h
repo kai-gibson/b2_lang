@@ -43,6 +43,7 @@ enum class TypeFlag : uint8_t {
   String,
   Array,
   Slice,
+  Indexable,
 };
 
 constexpr auto PRIMITIVE_TYPES = to_static_map<std::string_view, TypeKind>({

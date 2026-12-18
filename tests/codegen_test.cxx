@@ -588,3 +588,22 @@ TEST(CodegenTest, ProducesLengthOnSlices) {
   ASSERT_EQ(str_output, "24\n");
   ASSERT_EQ(output, 0);
 }
+
+TEST(CodegenTest, ProducesArrayAccessOnSlices) {
+  constexpr auto program = R"(
+    func at(slice: []Int32, index: Int64) -> Int32
+      return slice[index]
+    end
+    
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+      slice = &array
+      another_slice = slice
+    
+      return at(&array, 0) + at(slice, 1) + at(another_slice, 2)
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 6);
+}

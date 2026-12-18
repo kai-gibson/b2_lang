@@ -48,7 +48,7 @@ target_compile_definitions(project_settings INTERFACE
 )
 
 target_compile_options(project_settings INTERFACE
-    -Wall -Wextra -Wpedantic -Werror=switch
+  -Wall -Wextra -Wpedantic -Werror=switch -Wimplicit-fallthrough
     -Wno-deprecated-declarations -Wno-unused-parameter
 )
 

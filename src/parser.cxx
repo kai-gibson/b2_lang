@@ -204,8 +204,8 @@ auto Parser::make_postfix_expression(std::unique_ptr<Expression> lhs)
 
       consume(TokenType::RSquareBracket);
 
-      return std::make_unique<ArrayAccessExpr>(
-          start.source_location, std::move(lhs), std::move(index));
+      return std::make_unique<IndexExpr>(start.source_location, std::move(lhs),
+                                         std::move(index));
     }
 
     case TokenType::Dot: {

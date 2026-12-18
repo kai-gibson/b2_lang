@@ -61,7 +61,7 @@ void PrintVisitor::visit(Expression* expr) {
       visit(cast_expr<ArrayLiteralExpr>(expr));
       return;
     case ExpressionKind::ArrayAccess:
-      visit(cast_expr<ArrayAccessExpr>(expr));
+      visit(cast_expr<IndexExpr>(expr));
       return;
     case ExpressionKind::DotAccess:
       visit(cast_expr<DotAccessExpr>(expr));
@@ -297,7 +297,7 @@ void PrintVisitor::visit(ArrayLiteralExpr* array) {
   }
 }
 
-void PrintVisitor::visit(ArrayAccessExpr* access) {
+void PrintVisitor::visit(IndexExpr* access) {
   auto node = printer.add_node(access->expr_kind);
   print_type(access->resolved_type);
 

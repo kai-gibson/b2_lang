@@ -160,10 +160,10 @@ auto Type::flags() const -> bitset<TypeFlag> {
       return {TypeFlag::Ptr};
 
     case TypeKind::Array:
-      return {TypeFlag::Array};
+      return {TypeFlag::Array, TypeFlag::Indexable};
 
     case TypeKind::Slice:
-      return {TypeFlag::Slice};
+      return {TypeFlag::Slice, TypeFlag::Indexable};
 
     case TypeKind::String:
     case TypeKind::Unit:
