@@ -33,7 +33,12 @@ CodegenVisitor::CodegenVisitor(Context* context) : context(context) {
       llvm::FunctionType::get(llvm::Type::getInt32Ty(*llvm_context),
                               {llvm::PointerType::get(*llvm_context, 0)}, true);
 
+  auto* abort_type =
+      llvm::FunctionType::get(llvm::Type::getVoidTy(*llvm_context), {});
+
   llvm::Function::Create(printf_type, llvm::Function::ExternalLinkage, "printf",
+                         *llvm_module);
+  llvm::Function::Create(abort_type, llvm::Function::ExternalLinkage, "abort",
                          *llvm_module);
 }
 
@@ -683,7 +688,7 @@ auto CodegenVisitor::get_slice_field(SliceType* slice_type,
           get_llvm_type(place_expr->source_location, slice_type), place_addr,
           0);
 
-      return llvm_builder->CreateLoad(ptr_type, gep);
+      return llvm_builder->CreateLoad(ptr_type, gep, "slice.ptr");
     }
     case SliceField::Length: {
       auto gep = llvm_builder->CreateStructGEP(
@@ -691,7 +696,7 @@ auto CodegenVisitor::get_slice_field(SliceType* slice_type,
           1);
 
       return llvm_builder->CreateLoad(llvm::Type::getInt64Ty(*llvm_context),
-                                      gep);
+                                      gep, "slice.len");
     }
   }
 }
@@ -717,16 +722,34 @@ auto CodegenVisitor::emit_index_address(IndexExpr* access) -> llvm::Value* {
                               SliceField::Ptr);
 
       // emit a bounds check..
-      // auto len = get_slice_field(slice_type, access->place_expr.get(),
-      //                           SliceField::Length);
-      // llvm_builder->CreateICmpULT(len, index, "ult.tmp");
+      auto len = get_slice_field(slice_type, access->place_expr.get(),
+                                 SliceField::Length);
 
-      // auto if_inside = llvm::BasicBlock::Create(*llvm_context,
-      // "bounds.inside",
-      //                                           current_function);
+      auto cond = llvm_builder->CreateICmpULT(index, len, "ult.tmp");
 
-      // auto if_outside = llvm::BasicBlock::Create(
-      //     *llvm_context, "bounds.outside", current_function);
+      auto if_inside = llvm::BasicBlock::Create(*llvm_context, "bounds.inside",
+                                                current_function);
+
+      auto if_outside = llvm::BasicBlock::Create(
+          *llvm_context, "bounds.outside", current_function);
+
+      llvm_builder->CreateCondBr(cond, if_inside, if_outside);
+      llvm_builder->SetInsertPoint(if_outside);
+
+      auto fmt = llvm_builder->CreateGlobalStringPtr(
+          "Abort: Attemped to access array outside bounds. Index: %lli, array "
+          "length: %lli\n",
+          "abort.fmt");
+
+      auto* printf_fn = llvm_module->getFunction("printf");
+      auto* abort_fn = llvm_module->getFunction("abort");
+
+      llvm_builder->CreateCall(printf_fn->getFunctionType(), printf_fn,
+                               {fmt, index, len});
+      llvm_builder->CreateCall(abort_fn->getFunctionType(), abort_fn, {});
+      llvm_builder->CreateUnreachable();
+
+      llvm_builder->SetInsertPoint(if_inside);
 
       return llvm_builder->CreateGEP(
           get_llvm_type(access->source_location, slice_type->base), place,

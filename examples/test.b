@@ -1,13 +1,12 @@
-func length(slice: []Int32) -> UInt64
-  return slice.length 
+func at(slice: []Int32, index: UInt64) -> Int32
+  return slice[index]
 end
 
 func main() -> Int32
   array = [1, 2, 3, 4, 5, 6, 7, 8]
-  slice = &array
-  another_slice = slice
 
-  show slice.length + length(&array) + length(another_slice)
+  slice = &array
+
+  show slice[8]
   return 0
 end
-
