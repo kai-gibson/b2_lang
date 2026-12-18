@@ -696,6 +696,8 @@ auto CodegenVisitor::get_slice_field(SliceType* slice_type,
   }
 }
 
+// auto CodegenVisitor::checked_index(IndexExpr* expr) -> llvm::Value* {}
+
 auto CodegenVisitor::emit_index_address(IndexExpr* access) -> llvm::Value* {
   llvm::Value* place{};
 
@@ -713,6 +715,18 @@ auto CodegenVisitor::emit_index_address(IndexExpr* access) -> llvm::Value* {
       auto slice_type = cast<SliceType>(access->place_type);
       place = get_slice_field(slice_type, access->place_expr.get(),
                               SliceField::Ptr);
+
+      // emit a bounds check..
+      // auto len = get_slice_field(slice_type, access->place_expr.get(),
+      //                           SliceField::Length);
+      // llvm_builder->CreateICmpULT(len, index, "ult.tmp");
+
+      // auto if_inside = llvm::BasicBlock::Create(*llvm_context,
+      // "bounds.inside",
+      //                                           current_function);
+
+      // auto if_outside = llvm::BasicBlock::Create(
+      //     *llvm_context, "bounds.outside", current_function);
 
       return llvm_builder->CreateGEP(
           get_llvm_type(access->source_location, slice_type->base), place,

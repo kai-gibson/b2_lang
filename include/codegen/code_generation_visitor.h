@@ -90,6 +90,8 @@ class CodegenVisitor {
   auto get_slice_field(SliceType* slice_type, Expression* place_expr,
                        SliceField field) -> llvm::Value*;
 
+  // auto checked_index() -> llvm::Value*;
+
   std::unique_ptr<llvm::LLVMContext> llvm_context;
   std::unique_ptr<llvm::Module> llvm_module;
   std::unique_ptr<llvm::IRBuilder<>> llvm_builder;

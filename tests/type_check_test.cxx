@@ -889,12 +889,19 @@ TEST(TypeCheckTest, ThrowsOnAccessOutOfRange){
                        "Array size is 4, attempted to index outside that range "
                        "with literal 5")}
 
-TEST(TypeCheckTest, ThrowsOnCheckAccessOutOfRange) {
-  CHECK_STMTS_THROWS(stmts, R"(
+TEST(TypeCheckTest, ThrowsOnCheckAccessOutOfRange){
+    CHECK_STMTS_THROWS(stmts, R"(
     array = [1, 2, 3, 4]
     elem: Int32 = array[5]
   )",
-                     TypeError&,
-                     "Array size is 4, attempted to index outside that range "
-                     "with literal 5")
+                       TypeError&,
+                       "Array size is 4, attempted to index outside that range "
+                       "with literal 5")}
+
+TEST(TypeCheckTest, ThrowsOnNegativeAssignToUnsigned) {
+  CHECK_STMTS_THROWS(
+      stmts, R"(
+    val: UInt64 = -1
+  )",
+      TypeError&, "You can't assign a negative number to unsigned type UInt64");
 }

@@ -49,7 +49,7 @@ auto int_is_in_range(bmp::int128_t& value, Type* expected) -> bool {
     case TypeKind::UInt32:
       return value >= 0 && value <= UINT32_MAX;
     case TypeKind::UInt64:
-      return value >= 0 && value <= UINT64_MAX;
+      return (value >= 0) && (value <= UINT64_MAX);
     case TypeKind::Float32: {
       constexpr int64_t MAX_F32_VALUE = 1LL << 24;
       return value >= -MAX_F32_VALUE && value <= MAX_F32_VALUE;
@@ -425,6 +425,13 @@ void TypeCheckVisitor::check_expr(FloatLiteralExpr* node, Type* expected) {
 void TypeCheckVisitor::check_expr(UnaryExpr* node, Type* expected) {
   auto rule = unary_op_rule(node->op);
 
+  if (!expected->flags().test(TypeFlag::Signed) &&
+      node->op == UnaryOperation::Negative) {
+    throw TypeError(node->source_location,
+                    "You can't assign a negative number to unsigned type {}",
+                    expected->kind());
+  }
+
   if (!(rule.type_flags & expected->flags()).any()) {
     throw TypeError(node->source_location,
                     "Unary operation {} invalid for type {}", node->op,
@@ -432,7 +439,6 @@ void TypeCheckVisitor::check_expr(UnaryExpr* node, Type* expected) {
   }
 
   node->resolved_type = expected;
-
   check_expr(node->operand.get(), expected);
 }
 
@@ -555,7 +561,7 @@ void TypeCheckVisitor::check_expr(DotAccessExpr* node, Type* expected) {
   if (place_type->kind() == TypeKind::Array ||
       place_type->kind() == TypeKind::Slice) {
     if (node->identifier == "length") {
-      node->resolved_type = context->type_interner.get_int64();
+      node->resolved_type = context->type_interner.get_uint64();
       node->place_type = place_type;
 
       if (expected != node->resolved_type) {
@@ -887,8 +893,8 @@ auto TypeCheckVisitor::infer_array_access(IndexExpr* node) -> Type* {
 
   node->place_type = place_type;
 
-  // index needs to be int64
-  check_expr(node->index_value.get(), context->type_interner.get_int64());
+  // index needs to be uint64
+  check_expr(node->index_value.get(), context->type_interner.get_uint64());
 
   Type* inner_type;
   if (place_type->kind() == TypeKind::Array) {
@@ -933,7 +939,7 @@ auto TypeCheckVisitor::infer_expr(DotAccessExpr* node) -> Type* {
       place_type->kind() == TypeKind::Slice) {
     if (node->identifier == "length") {
       node->place_type = place_type;
-      node->resolved_type = context->type_interner.get_int64();
+      node->resolved_type = context->type_interner.get_uint64();
       return node->resolved_type;
     }
 

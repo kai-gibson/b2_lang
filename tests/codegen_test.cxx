@@ -403,7 +403,7 @@ TEST(CodegenTest, ArrayLoopSumWorks) {
     func main() -> Int32
       array: [4]Int32 = [1, 2, 3, 4]
     
-      index: Int64 = 0
+      index: UInt64 = 0
       sum = 0
     
       loop 
@@ -570,7 +570,7 @@ TEST(CodegenTest, ProducesMatrix) {
 
 TEST(CodegenTest, ProducesLengthOnSlices) {
   constexpr auto program = R"(
-    func length(slice: []Int32) -> Int64
+    func length(slice: []Int32) -> UInt64
       return slice.length 
     end
     
@@ -591,7 +591,7 @@ TEST(CodegenTest, ProducesLengthOnSlices) {
 
 TEST(CodegenTest, ProducesArrayAccessOnSlices) {
   constexpr auto program = R"(
-    func at(slice: []Int32, index: Int64) -> Int32
+    func at(slice: []Int32, index: UInt64) -> Int32
       return slice[index]
     end
     

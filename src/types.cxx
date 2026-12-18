@@ -151,7 +151,7 @@ auto Type::flags() const -> bitset<TypeFlag> {
     case TypeKind::Float32:
     case TypeKind::Float64:
     case TypeKind::FloatLiteral:
-      return {TypeFlag::Float};
+      return {TypeFlag::Float, TypeFlag::Signed};
 
     case TypeKind::Bool:
       return {TypeFlag::Bool};
