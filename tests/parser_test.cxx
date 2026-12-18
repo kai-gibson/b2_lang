@@ -1,7 +1,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "compile_error.h"
 #include "node.h"
 

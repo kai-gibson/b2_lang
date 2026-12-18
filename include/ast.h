@@ -11,397 +11,390 @@ namespace bmp = boost::multiprecision;
 #include "source_location.h"
 #include "types.h"
 
-// forward declaration
-struct Visitor;
-
 enum class NodeKind : uint8_t {
-  FloatLiteralExpression,
-  BinaryExpression,
-  VariableExpression,
-  VariableAssignmentStatement,
-  VariableDeclarationStatement,
-  ShowStatement,
-  FunctionDeclaration,
-  FunctionCall,
-  Program,
-  ReturnStatement,
-  TypeExpression,
-  PointerTypeExpression,
-  ArrayTypeExpression,
-  IntLiteralExpression,
-  IfStatement,
-  BlockStatement,
-  LoopStatement,
-  BreakStatement,
-  CycleStatement,
-  UnaryExpression,
-  AddressOfExpression,
-  DereferenceExpression,
-  FunctionParameterStatement,
-  ArrayLiteralExpression,
-  ArrayAccessExpression,
-  DotAccessExpression,
-  SliceTypeExpression,
+  Statement,
+  Expression,
 };
 
-/*
-   Expressions produce values, and so have resolved_type's
-   Statements do NOT produce values
- */
-
-class ASTNode {
- public:
-  ASTNode(SourceLocation source_location, NodeKind kind)
-      : source_location(source_location), kind_(kind) {}
-
-  virtual ~ASTNode() = default;
-  virtual auto accept(Visitor& v) -> void = 0;
-  auto kind() -> NodeKind { return this->kind_; };
+struct Node {
   SourceLocation source_location;
+  NodeKind node_kind;
 
- private:
-  NodeKind kind_;
+  Node(SourceLocation source_location, NodeKind node_kind)
+      : source_location(source_location), node_kind(node_kind) {}
 };
 
-struct BlockStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::BlockStatement;
-  BlockStatement(SourceLocation source_location)
-      : ASTNode(source_location, KIND) {}
-
-  std::vector<std::unique_ptr<ASTNode>> statements;
-  void accept(Visitor& v) override;
+enum class StatementKind : uint8_t {
+  Program,
+  FunctionDeclaration,
+  VariableAssignment,
+  VariableDeclaration,
+  Show,
+  Return,
+  If,
+  Block,
+  Loop,
+  Break,
+  Cycle,
+  FunctionParameter,
+  Expression,
 };
 
-struct FloatLiteralExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::FloatLiteralExpression;
+struct Statement : Node {
+  static constexpr NodeKind KIND = NodeKind::Statement;
+  StatementKind stmt_kind;
 
-  FloatLiteralExpression(double value, SourceLocation source_location)
-      : ASTNode(source_location, KIND), value(value) {}
-
-  double value;
-  Type* resolved_type{};
-  void accept(Visitor& v) override;
+  Statement(SourceLocation source_location, StatementKind stmt_kind)
+      : Node(source_location, KIND), stmt_kind(stmt_kind) {}
 };
 
-struct BinaryExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::BinaryExpression;
-
-  BinaryExpression(BinaryOperation op, std::unique_ptr<ASTNode> lhs,
-                   std::unique_ptr<ASTNode> rhs, SourceLocation source_location)
-      : ASTNode(source_location, KIND),
-        op(op),
-        lhs(std::move(lhs)),
-        rhs(std::move(rhs)) {}
-
-  BinaryOperation op;
-  std::unique_ptr<ASTNode> lhs, rhs;
-  Type* operand_type{};
-  Type* resolved_type{};
-  void accept(Visitor& v) override;
+enum class ExpressionKind : uint8_t {
+  FloatLiteral,
+  Binary,
+  Variable,
+  FunctionCall,
+  Type,
+  PointerType,
+  ArrayType,
+  IntLiteral,
+  Unary,
+  AddressOf,
+  Dereference,
+  ArrayLiteral,
+  ArrayAccess,
+  DotAccess,
+  SliceType,
 };
 
-struct VariableExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::VariableExpression;
+struct Expression : Node {
+  static constexpr NodeKind KIND = NodeKind::Expression;
+  ExpressionKind expr_kind;
 
-  VariableExpression(std::string name, SourceLocation source_location)
-      : ASTNode(source_location, KIND), name(std::move(name)) {}
+  Expression(SourceLocation source_location, ExpressionKind expr_kind)
+      : Node(source_location, KIND), expr_kind(expr_kind) {}
+};
+
+/* Statements */
+struct ProgramStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::Program;
+  ProgramStmt(SourceLocation source_location)
+      : Statement(source_location, KIND) {}
+
+  std::vector<std::unique_ptr<Statement>> functions;
+};
+
+struct FunctionDeclarationStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::FunctionDeclaration;
+  FunctionDeclarationStmt(SourceLocation source_location, std::string name)
+      : Statement(source_location, KIND), name(std::move(name)) {}
 
   std::string name;
-  Type* resolved_type{};
-  void accept(Visitor& v) override;
+  std::vector<std::unique_ptr<Statement>> parameters;
+
+  std::unique_ptr<Expression> return_type;
+  std::unique_ptr<Statement> statements;
+
+  FunctionType* resolved_type{};
 };
 
-struct VariableAssignmentStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::VariableAssignmentStatement;
-
-  VariableAssignmentStatement(std::unique_ptr<ASTNode> place_expr,
-                              std::unique_ptr<ASTNode> value_expr,
-                              SourceLocation source_location)
-      : ASTNode(source_location, NodeKind::VariableAssignmentStatement),
+struct VariableAssignmentStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::VariableAssignment;
+  VariableAssignmentStmt(SourceLocation source_location,
+                         std::unique_ptr<Expression> place_expr,
+                         std::unique_ptr<Expression> value_expr)
+      : Statement(source_location, KIND),
         place_expr(std::move(place_expr)),
         value_expr(std::move(value_expr)) {}
 
-  std::unique_ptr<ASTNode> place_expr;
-  std::unique_ptr<ASTNode> value_expr;
+  std::unique_ptr<Expression> place_expr;
+  std::unique_ptr<Expression> value_expr;
   Type* assignment_type{};
-  void accept(Visitor& v) override;
 };
 
-struct VariableDeclarationStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::VariableDeclarationStatement;
-
-  VariableDeclarationStatement(
-      std::string name, std::unique_ptr<ASTNode> value,
-      SourceLocation source_location,
-      std::unique_ptr<ASTNode> type_identifier = nullptr)
-      : ASTNode(source_location, KIND),
+struct VariableDeclarationStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::VariableDeclaration;
+  VariableDeclarationStmt(SourceLocation source_location, std::string name,
+                          std::unique_ptr<Expression> value,
+                          std::unique_ptr<Expression> type_identifier)
+      : Statement(source_location, KIND),
         name(std::move(name)),
         value(std::move(value)),
         type_identifier(std::move(type_identifier)) {}
 
   std::string name;
-  std::unique_ptr<ASTNode> value;
-  std::unique_ptr<ASTNode> type_identifier;
+  std::unique_ptr<Expression> value;
+  std::unique_ptr<Expression> type_identifier;
   Type* declaration_type{};
-  void accept(Visitor& v) override;
 };
 
-struct ShowStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::ShowStatement;
+struct ShowStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::Show;
+  ShowStmt(SourceLocation source_location, std::unique_ptr<Expression> expr)
+      : Statement(source_location, KIND), expr(std::move(expr)) {}
 
-  ShowStatement(std::unique_ptr<ASTNode> expr, SourceLocation source_location)
-      : ASTNode(source_location, KIND), expr(std::move(expr)) {}
-
-  std::unique_ptr<ASTNode> expr;
+  std::unique_ptr<Expression> expr;
   Type* expr_type{};
-  void accept(Visitor& v) override;
 };
 
-struct FunctionDeclaration : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::FunctionDeclaration;
+struct ReturnStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::Return;
+  ReturnStmt(SourceLocation source_location, std::unique_ptr<Expression> expr)
+      : Statement(source_location, KIND), expr(std::move(expr)) {}
 
-  FunctionDeclaration(std::string name, SourceLocation source_location)
-      : ASTNode(source_location, KIND), name(std::move(name)) {}
-
-  std::string name;
-  std::vector<std::unique_ptr<ASTNode>> parameters;
-
-  std::unique_ptr<ASTNode> return_type;
-  std::unique_ptr<ASTNode> statements;
-
-  FunctionType* resolved_type{};
-  void accept(Visitor& v) override;
+  std::unique_ptr<Expression> expr = nullptr;
+  Type* expr_type{};
 };
 
-struct FunctionParameterStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::FunctionParameterStatement;
+struct IfStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::If;
+  IfStmt(SourceLocation source_location) : Statement(source_location, KIND) {}
 
-  FunctionParameterStatement(std::string name,
-                             std::unique_ptr<ASTNode> type_identifier,
-                             SourceLocation source_location)
-      : ASTNode(source_location, KIND),
+  std::unique_ptr<Expression> condition;
+  std::unique_ptr<Statement> if_then;
+  std::unique_ptr<Statement> if_else;
+};
+
+struct BlockStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::Block;
+  BlockStmt(SourceLocation source_location)
+      : Statement(source_location, KIND) {}
+
+  std::vector<std::unique_ptr<Statement>> statements;
+};
+
+struct LoopStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::Loop;
+  LoopStmt(SourceLocation source_location) : Statement(source_location, KIND) {}
+
+  std::unique_ptr<Statement> body;
+};
+
+struct BreakStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::Break;
+  BreakStmt(SourceLocation source_location)
+      : Statement(source_location, KIND) {}
+};
+
+struct CycleStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::Cycle;
+  CycleStmt(SourceLocation source_location)
+      : Statement(source_location, KIND) {}
+};
+
+struct FunctionParameterStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::FunctionParameter;
+  FunctionParameterStmt(SourceLocation source_location, std::string name,
+                        std::unique_ptr<Expression> type_identifier)
+      : Statement(source_location, KIND),
         name(std::move(name)),
         type_identifier(std::move(type_identifier)) {}
 
   std::string name;
-  std::unique_ptr<ASTNode> type_identifier;
+  std::unique_ptr<Expression> type_identifier;
   Type* type{};
-  void accept(Visitor& v) override;
+};
+
+struct ExpressionStmt : Statement {
+  static constexpr StatementKind KIND = StatementKind::Expression;
+  ExpressionStmt(SourceLocation source_location,
+                 std::unique_ptr<Expression> expr)
+      : Statement(source_location, KIND), expr(std::move(expr)) {}
+
+  std::unique_ptr<Expression> expr;
+};
+
+/* Expressions */
+struct FloatLiteralExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::FloatLiteral;
+
+  FloatLiteralExpr(SourceLocation source_location, double value)
+      : Expression(source_location, KIND), value(value) {}
+
+  double value;
+  Type* resolved_type{};
+};
+
+struct BinaryExpr : public Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::Binary;
+
+  BinaryExpr(SourceLocation source_location, BinaryOperation op,
+             std::unique_ptr<Expression> lhs, std::unique_ptr<Expression> rhs)
+      : Expression(source_location, KIND),
+        op(op),
+        lhs(std::move(lhs)),
+        rhs(std::move(rhs)) {}
+
+  BinaryOperation op;
+  std::unique_ptr<Expression> lhs, rhs;
+  Type* operand_type{};
+  Type* resolved_type{};
+};
+
+struct VariableExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::Variable;
+  VariableExpr(SourceLocation source_location, std::string name)
+      : Expression(source_location, KIND), name(std::move(name)) {}
+
+  std::string name;
+  Type* resolved_type{};
 };
 
 struct Argument {
-  std::unique_ptr<ASTNode> argument;
+  std::unique_ptr<Expression> argument;
   Type* type = nullptr;
 };
 
-struct FunctionCall : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::FunctionCall;
-
-  FunctionCall(std::string name, SourceLocation source_location)
-      : ASTNode(source_location, KIND), name(std::move(name)) {}
+struct FunctionCallExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::FunctionCall;
+  FunctionCallExpr(SourceLocation source_location, std::string name)
+      : Expression(source_location, KIND), name(std::move(name)) {}
 
   std::string name;
   std::vector<Argument> arguments;
-  bool statement = false;
-  void accept(Visitor& v) override;
 };
 
-struct Program : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::Program;
-
-  Program() : ASTNode(SourceLocation{}, KIND) {}
-  std::vector<std::unique_ptr<ASTNode>> functions;
-  void accept(Visitor& v) override;
-};
-
-struct ReturnStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::ReturnStatement;
-
-  ReturnStatement(std::unique_ptr<ASTNode> expr, SourceLocation source_location)
-      : ASTNode(source_location, KIND), expr(std::move(expr)) {}
-
-  std::unique_ptr<ASTNode> expr = nullptr;
-  Type* expr_type{};
-  void accept(Visitor& v) override;
-};
-
-struct TypeExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::TypeExpression;
-
-  TypeExpression(std::string name, SourceLocation source_location)
-      : ASTNode(source_location, KIND), name(std::move(name)) {}
+struct TypeExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::Type;
+  TypeExpr(SourceLocation source_location, std::string name)
+      : Expression(source_location, KIND), name(std::move(name)) {}
 
   std::string name;
-  void accept(Visitor& v) override;
 };
 
-struct PointerTypeExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::PointerTypeExpression;
+struct PointerTypeExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::PointerType;
+  PointerTypeExpr(SourceLocation source_location)
+      : Expression(source_location, KIND) {}
 
-  PointerTypeExpression(SourceLocation source_location)
-      : ASTNode(source_location, KIND) {}
-
-  std::unique_ptr<ASTNode> base_type;
-  void accept(Visitor& v) override;
+  std::unique_ptr<Expression> base_type;
 };
 
-struct SliceTypeExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::SliceTypeExpression;
-
-  SliceTypeExpression(SourceLocation source_location,
-                      std::unique_ptr<ASTNode> base_type)
-      : ASTNode(source_location, KIND), base_type(std::move(base_type)) {}
-
-  std::unique_ptr<ASTNode> base_type;
-  void accept(Visitor& v) override;
-};
-
-struct ArrayTypeExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::ArrayTypeExpression;
-
-  ArrayTypeExpression(SourceLocation source_location,
-                      std::unique_ptr<ASTNode> size,
-                      std::unique_ptr<ASTNode> base_type)
-      : ASTNode(source_location, KIND),
+struct ArrayTypeExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::ArrayType;
+  ArrayTypeExpr(SourceLocation source_location,
+                std::unique_ptr<Expression> size,
+                std::unique_ptr<Expression> base_type)
+      : Expression(source_location, KIND),
         size(std::move(size)),
         base_type(std::move(base_type)) {}
 
-  std::unique_ptr<ASTNode> size;
-  std::unique_ptr<ASTNode> base_type;
-  void accept(Visitor& v) override;
+  std::unique_ptr<Expression> size;
+  std::unique_ptr<Expression> base_type;
 };
 
-struct IntLiteralExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::IntLiteralExpression;
-
-  IntLiteralExpression(bmp::int128_t value, SourceLocation source_location)
-      : ASTNode(source_location, KIND), value(std::move(value)) {}
+struct IntLiteralExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::IntLiteral;
+  IntLiteralExpr(SourceLocation source_location, bmp::int128_t value)
+      : Expression(source_location, KIND), value(std::move(value)) {}
 
   bmp::int128_t value;
   Type* resolved_type{};
-  void accept(Visitor& v) override;
 };
 
-struct IfStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::IfStatement;
-  IfStatement(SourceLocation source_location)
-      : ASTNode(source_location, KIND) {}
-
-  std::unique_ptr<ASTNode> condition;
-  std::unique_ptr<ASTNode> if_then;
-  std::unique_ptr<ASTNode> if_else;
-  void accept(Visitor& v) override;
-};
-
-struct LoopStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::LoopStatement;
-  LoopStatement(SourceLocation source_location)
-      : ASTNode(source_location, KIND) {}
-
-  std::unique_ptr<ASTNode> body;
-  void accept(Visitor& v) override;
-};
-
-struct BreakStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::BreakStatement;
-  BreakStatement(SourceLocation source_location)
-      : ASTNode(source_location, KIND) {}
-
-  void accept(Visitor& v) override;
-};
-
-struct CycleStatement : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::CycleStatement;
-  CycleStatement(SourceLocation source_location)
-      : ASTNode(source_location, KIND) {}
-
-  void accept(Visitor& v) override;
-};
-
-struct UnaryExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::UnaryExpression;
-  UnaryExpression(SourceLocation source_location, UnaryOperation op,
-                  std::unique_ptr<ASTNode> operand)
-      : ASTNode(source_location, KIND), op(op), operand(std::move(operand)) {}
+struct UnaryExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::Unary;
+  UnaryExpr(SourceLocation source_location, UnaryOperation op,
+            std::unique_ptr<Expression> operand)
+      : Expression(source_location, KIND),
+        op(op),
+        operand(std::move(operand)) {}
 
   UnaryOperation op;
-  std::unique_ptr<ASTNode> operand;
+  std::unique_ptr<Expression> operand;
   Type* resolved_type{};
-  void accept(Visitor& v) override;
 };
 
-struct AddressOfExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::AddressOfExpression;
-  AddressOfExpression(SourceLocation source_location,
-                      std::unique_ptr<ASTNode> place_expr)
-      : ASTNode(source_location, KIND), place_expr(std::move(place_expr)) {}
+struct AddressOfExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::AddressOf;
+  AddressOfExpr(SourceLocation source_location,
+                std::unique_ptr<Expression> place_expr)
+      : Expression(source_location, KIND), place_expr(std::move(place_expr)) {}
 
-  std::unique_ptr<ASTNode> place_expr;
+  std::unique_ptr<Expression> place_expr;
   Type* place_type{};
   Type* resolved_type{};
-  void accept(Visitor& v) override;
 };
 
-struct DereferenceExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::DereferenceExpression;
-  DereferenceExpression(SourceLocation source_location,
-                        std::unique_ptr<ASTNode> pointer)
-      : ASTNode(source_location, KIND), pointer(std::move(pointer)) {}
+struct DereferenceExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::Dereference;
+  DereferenceExpr(SourceLocation source_location,
+                  std::unique_ptr<Expression> pointer)
+      : Expression(source_location, KIND), pointer(std::move(pointer)) {}
 
-  std::unique_ptr<ASTNode> pointer;
+  std::unique_ptr<Expression> pointer;
   Type* resolved_type{};
-  void accept(Visitor& v) override;
 };
 
-struct ArrayLiteralExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::ArrayLiteralExpression;
-  ArrayLiteralExpression(SourceLocation source_location)
-      : ASTNode(source_location, KIND) {}
+struct ArrayLiteralExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::ArrayLiteral;
+  ArrayLiteralExpr(SourceLocation source_location)
+      : Expression(source_location, KIND) {}
 
   Type* element_type{};
   Type* array_type{};
-  std::vector<std::unique_ptr<ASTNode>> elements;
-  void accept(Visitor& v) override;
+  std::vector<std::unique_ptr<Expression>> elements;
 };
 
-struct ArrayAccessExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::ArrayAccessExpression;
-  ArrayAccessExpression(SourceLocation source_location,
-                        std::unique_ptr<ASTNode> place_expr,
-                        std::unique_ptr<ASTNode> index_value)
-      : ASTNode(source_location, KIND),
+struct ArrayAccessExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::ArrayAccess;
+  ArrayAccessExpr(SourceLocation source_location,
+                  std::unique_ptr<Expression> place_expr,
+                  std::unique_ptr<Expression> index_value)
+      : Expression(source_location, KIND),
         place_expr(std::move(place_expr)),
         index_value(std::move(index_value)) {}
 
   Type* resolved_type{};
   Type* array_type{};
-  std::unique_ptr<ASTNode> place_expr;
-  std::unique_ptr<ASTNode> index_value;
-  void accept(Visitor& v) override;
+  std::unique_ptr<Expression> place_expr;
+  std::unique_ptr<Expression> index_value;
 };
 
-struct DotAccessExpression : public ASTNode {
-  static constexpr NodeKind KIND = NodeKind::DotAccessExpression;
-  DotAccessExpression(SourceLocation source_location,
-                      std::unique_ptr<ASTNode> place_expr,
-                      std::string identifier)
-      : ASTNode(source_location, KIND),
+struct DotAccessExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::DotAccess;
+  DotAccessExpr(SourceLocation source_location,
+                std::unique_ptr<Expression> place_expr, std::string identifier)
+      : Expression(source_location, KIND),
         place_expr(std::move(place_expr)),
         identifier(std::move(identifier)) {}
 
   Type* resolved_type{};
   Type* place_type{};
-  std::unique_ptr<ASTNode> place_expr;
+  std::unique_ptr<Expression> place_expr;
   std::string identifier;
-  void accept(Visitor& v) override;
+};
+
+struct SliceTypeExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::SliceType;
+  SliceTypeExpr(SourceLocation source_location,
+                std::unique_ptr<Expression> base_type)
+      : Expression(source_location, KIND), base_type(std::move(base_type)) {}
+
+  std::unique_ptr<Expression> base_type;
 };
 
 template <class T>
-auto cast(ASTNode* node) -> T* {
-  assert(node->kind() == T::KIND);
-  if (node->kind() != T::KIND) throw std::runtime_error("Bad AST cast");
+auto cast_node(Node* node) -> T* {
+  assert(node->node_kind == T::KIND);
+  if (node->node_kind != T::KIND) throw std::runtime_error("Bad Node cast");
 
   return static_cast<T*>(node);
+}
+
+template <class T>
+auto cast_expr(Expression* expr) -> T* {
+  assert(expr->expr_kind == T::KIND);
+  if (expr->expr_kind != T::KIND) throw std::runtime_error("Bad Node cast");
+
+  return static_cast<T*>(expr);
+}
+
+template <class T>
+auto cast_stmt(Statement* stmt) -> T* {
+  assert(stmt->stmt_kind == T::KIND);
+  if (stmt->stmt_kind != T::KIND) throw std::runtime_error("Bad Node cast");
+
+  return static_cast<T*>(stmt);
 }
 
 #endif  // AST_H

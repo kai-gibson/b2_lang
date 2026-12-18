@@ -5,7 +5,7 @@
 #include <array>
 #include <string_view>
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "lexer.h"
 
 constexpr auto is_builtin_type(std::string_view target) -> bool {

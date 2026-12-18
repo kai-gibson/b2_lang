@@ -4,7 +4,7 @@
 #include <magic_enum/magic_enum_format.hpp>
 #include <string>
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "types.h"
 
 /*

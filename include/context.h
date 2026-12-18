@@ -4,7 +4,7 @@
 #include <span>
 #include <string>
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "lexer.h"
 #include "types.h"
 

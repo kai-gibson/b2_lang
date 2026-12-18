@@ -3,7 +3,7 @@
 
 #include <gtest/gtest.h>
 
-#include "ast_rewrite.h"
+#include "ast.h"
 
 using Nodes = std::vector<std::unique_ptr<Statement>>;
 using StmtNode = std::unique_ptr<Statement>;

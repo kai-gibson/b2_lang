@@ -15,9 +15,8 @@
 
 #include <optional>
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "context.h"
-#include "visitor.h"
 
 struct LoopBlocks {
   llvm::BasicBlock* body = nullptr;

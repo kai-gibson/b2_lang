@@ -8,7 +8,7 @@ namespace bmp = boost::multiprecision;
 #include <magic_enum/magic_enum.hpp>
 using magic_enum::enum_name;
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "compile_error.h"
 #include "node.h"
 #include "types.h"

@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "compile_error.h"
 #include "types.h"
 

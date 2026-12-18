@@ -1,7 +1,7 @@
 #ifndef TYPE_CHECK_VISITOR_H
 #define TYPE_CHECK_VISITOR_H
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "context.h"
 #include "types.h"
 

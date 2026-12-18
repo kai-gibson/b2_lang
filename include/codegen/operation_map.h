@@ -4,7 +4,7 @@
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/Value.h>
 
-#include "ast_rewrite.h"
+#include "ast.h"
 
 auto emit_int_binary(llvm::IRBuilder<>& builder, BinaryExpr& expr,
                      llvm::Value* left, llvm::Value* right, bool is_signed)

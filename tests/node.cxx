@@ -1,6 +1,6 @@
 #include "node.h"
 
-#include "ast_rewrite.h"
+#include "ast.h"
 #include "context.h"
 #include "lexer.h"
 #include "parser.h"
