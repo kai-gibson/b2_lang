@@ -67,6 +67,8 @@ class Parser {
   auto parse_address_of_expression(int32_t binding_power_min)
       -> std::unique_ptr<Expression>;
   auto parse_array_literal() -> std::unique_ptr<Expression>;
+  auto parse_index_expr(std::unique_ptr<Expression> lhs)
+      -> std::unique_ptr<Expression>;
 
   auto parse_identifier_statement() -> std::unique_ptr<Statement>;
   auto parse_statement() -> std::unique_ptr<Statement>;
@@ -82,6 +84,10 @@ class Parser {
   auto parse_loop() -> std::unique_ptr<Statement>;
   auto parse_break_statement() -> std::unique_ptr<Statement>;
   auto parse_cycle_statement() -> std::unique_ptr<Statement>;
+
+  auto parse_slice_expression(std::unique_ptr<Expression> lhs,
+                              std::unique_ptr<Expression> start = nullptr)
+      -> std::unique_ptr<Expression>;
   auto parse_param() -> std::unique_ptr<Statement>;
 
   // vars

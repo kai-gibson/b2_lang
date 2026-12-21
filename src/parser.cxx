@@ -188,6 +188,42 @@ auto Parser::parse_prefix_expression(int32_t binding_power_min)
   }
 }
 
+auto Parser::parse_slice_expression(std::unique_ptr<Expression> lhs,
+                                    std::unique_ptr<Expression> start)
+    -> std::unique_ptr<Expression> {
+  std::unique_ptr<Expression> end = nullptr;
+
+  consume(TokenType::Colon);
+  if (peek().type != TokenType::RSquareBracket) {
+    end = parse_expression(0);
+  }
+
+  consume(TokenType::RSquareBracket);
+
+  return std::make_unique<SliceExpr>(lhs->source_location, std::move(lhs),
+                                     std::move(start), std::move(end));
+}
+
+auto Parser::parse_index_expr(std::unique_ptr<Expression> lhs)
+    -> std::unique_ptr<Expression> {
+  auto start = consume(TokenType::LSquareBracket);
+
+  if (peek().type == TokenType::Colon) {
+    return parse_slice_expression(std::move(lhs), nullptr);
+  }
+
+  auto index = parse_expression(0);
+
+  if (peek().type == TokenType::Colon) {
+    return parse_slice_expression(std::move(lhs), std::move(index));
+  }
+
+  consume(TokenType::RSquareBracket);
+
+  return std::make_unique<IndexExpr>(start.source_location, std::move(lhs),
+                                     std::move(index));
+}
+
 auto Parser::make_postfix_expression(std::unique_ptr<Expression> lhs)
     -> std::unique_ptr<Expression> {
   auto token = peek();
@@ -198,15 +234,8 @@ auto Parser::make_postfix_expression(std::unique_ptr<Expression> lhs)
                                                std::move(lhs));
     }
 
-    case TokenType::LSquareBracket: {
-      auto start = consume(TokenType::LSquareBracket);
-      auto index = parse_expression(0);
-
-      consume(TokenType::RSquareBracket);
-
-      return std::make_unique<IndexExpr>(start.source_location, std::move(lhs),
-                                         std::move(index));
-    }
+    case TokenType::LSquareBracket:
+      return parse_index_expr(std::move(lhs));
 
     case TokenType::Dot: {
       auto start = consume(TokenType::Dot);

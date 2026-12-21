@@ -766,6 +766,23 @@ TEST(TypeCheckTest, ChecksInt32FromDeref) {
   ASSERT_EQ(deref->resolved_type->kind(), TypeKind::Int32);
 }
 
+TEST(TypeCheckTest, ChecksSliceExprWithIntLiterals) {
+  CHECK_STMTS(stmts, R"(
+    array = [1, 2, 3, 4, 5, 6]
+    slice = array[3:6]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto arr = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
+
+  ASSERT_EQ(arr->declaration_type->kind(), TypeKind::Array);
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  ASSERT_EQ(slice_decl->declaration_type->kind(), TypeKind::Slice);
+
+  auto slice_type = cast<SliceType>(slice_decl->declaration_type);
+  ASSERT_EQ(slice_type->base->kind(), TypeKind::Int32);
+}
+
 TEST(TypeCheckTest, CanAccessParamsInFuncBody) {
   CHECK_FNS(fns, R"(
     func sum(a: Int32, b: Int32)
@@ -904,4 +921,32 @@ TEST(TypeCheckTest, ThrowsOnNegativeAssignToUnsigned) {
     val: UInt64 = -1
   )",
       TypeError&, "You can't assign a negative number to unsigned type UInt64");
+}
+
+TEST(TypeCheckTest, ThrowsOnSliceEndOutOfRangeArray) {
+  CHECK_STMTS_THROWS(stmts, R"(
+    array = [1, 2, 3]
+    slice = array[0:4]
+  )",
+                     TypeError&,
+                     "Array size is 3, attempted to slice outside that range "
+                     "with end value 4");
+}
+
+TEST(TypeCheckTest, ThrowsOnSliceStartOutOfRangeArray) {
+  CHECK_STMTS_THROWS(stmts, R"(
+    array = [1, 2, 3]
+    slice = array[5:6]
+  )",
+                     TypeError&,
+                     "Array size is 3, attempted to slice outside that range "
+                     "with start value 5");
+}
+
+TEST(TypeCheckTest, ThrowsOnSliceStartGtEnd) {
+  CHECK_STMTS_THROWS(stmts, R"(
+    array = [1, 2, 3]
+    slice = array[2:1]
+  )",
+                     TypeError&, "Invalid slice indices: [2 > 1]");
 }

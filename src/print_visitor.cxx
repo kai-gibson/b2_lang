@@ -19,6 +19,9 @@ void PrintVisitor::print_type(Type* resolved_type, const std::string& name) {
   } else if (resolved_type->kind() == TypeKind::Slice) {
     auto base = cast<SliceType>(resolved_type)->base;
     print_type(base, "BaseType");
+  } else if (resolved_type->kind() == TypeKind::Array) {
+    auto base = cast<ArrayType>(resolved_type)->base;
+    print_type(base, "BaseType");
   }
 }
 
@@ -68,6 +71,9 @@ void PrintVisitor::visit(Expression* expr) {
       return;
     case ExpressionKind::SliceType:
       visit(cast_expr<SliceTypeExpr>(expr));
+      return;
+    case ExpressionKind::Slice:
+      visit(cast_expr<SliceExpr>(expr));
       return;
   }
 }
@@ -317,6 +323,15 @@ void PrintVisitor::visit(DotAccessExpr* access) {
 void PrintVisitor::visit(SliceTypeExpr* slice) {
   auto loop_stmt = printer.add_node(slice->expr_kind);
   visit(slice->base_type.get());
+}
+
+void PrintVisitor::visit(SliceExpr* slice) {
+  auto node = printer.add_node(slice->expr_kind);
+  print_type(slice->resolved_type);
+
+  visit(slice->place_expr.get());
+  if (slice->start_expr) visit(slice->start_expr.get());
+  if (slice->end_expr) visit(slice->end_expr.get());
 }
 
 void PrintVisitor::visit(ExpressionStmt* stmt) { visit(stmt->expr.get()); }

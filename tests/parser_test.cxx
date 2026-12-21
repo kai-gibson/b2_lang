@@ -716,3 +716,91 @@ TEST(ParserTest, ParsesSliceTypeExpr) {
   auto base_type = cast_expr<TypeExpr>(slice_type->base_type.get());
   ASSERT_EQ(base_type->name, "Int32");
 }
+
+TEST(ParserTest, ParsesSliceExpr) {
+  PARSE_STMTS(stmts, R"(
+    arr = [1, 2, 3]
+    slice = arr[0:3]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  ASSERT_EQ(slice_decl->name, "slice");
+
+  auto slice_expr = cast_expr<SliceExpr>(slice_decl->value.get());
+  ASSERT_NE(slice_expr->place_expr, nullptr);
+  ASSERT_NE(slice_expr->start_expr, nullptr);
+  ASSERT_NE(slice_expr->end_expr, nullptr);
+
+  auto place = cast_expr<VariableExpr>(slice_expr->place_expr.get());
+  auto start = cast_expr<IntLiteralExpr>(slice_expr->start_expr.get());
+  auto end = cast_expr<IntLiteralExpr>(slice_expr->end_expr.get());
+
+  ASSERT_EQ(place->name, "arr");
+  ASSERT_EQ(start->value, 0);
+  ASSERT_EQ(end->value, 3);
+}
+
+TEST(ParserTest, ParsesSliceOmittedStartExpr) {
+  PARSE_STMTS(stmts, R"(
+    arr = [1, 2, 3]
+    slice = arr[:3]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  ASSERT_EQ(slice_decl->name, "slice");
+
+  auto slice_expr = cast_expr<SliceExpr>(slice_decl->value.get());
+  ASSERT_NE(slice_expr->place_expr, nullptr);
+  ASSERT_EQ(slice_expr->start_expr, nullptr);
+  ASSERT_NE(slice_expr->end_expr, nullptr);
+
+  auto place = cast_expr<VariableExpr>(slice_expr->place_expr.get());
+  auto end = cast_expr<IntLiteralExpr>(slice_expr->end_expr.get());
+
+  ASSERT_EQ(place->name, "arr");
+  ASSERT_EQ(end->value, 3);
+}
+
+TEST(ParserTest, ParsesSliceOmittedEndExpr) {
+  PARSE_STMTS(stmts, R"(
+    arr = [1, 2, 3]
+    slice = arr[1:]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  ASSERT_EQ(slice_decl->name, "slice");
+
+  auto slice_expr = cast_expr<SliceExpr>(slice_decl->value.get());
+  ASSERT_NE(slice_expr->place_expr, nullptr);
+  ASSERT_NE(slice_expr->start_expr, nullptr);
+  ASSERT_EQ(slice_expr->end_expr, nullptr);
+
+  auto place = cast_expr<VariableExpr>(slice_expr->place_expr.get());
+  auto start = cast_expr<IntLiteralExpr>(slice_expr->start_expr.get());
+
+  ASSERT_EQ(place->name, "arr");
+  ASSERT_EQ(start->value, 1);
+}
+
+TEST(ParserTest, ParsesSliceOmittedBothExpr) {
+  PARSE_STMTS(stmts, R"(
+    arr = [1, 2, 3]
+    slice = arr[:]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  ASSERT_EQ(slice_decl->name, "slice");
+
+  auto slice_expr = cast_expr<SliceExpr>(slice_decl->value.get());
+  ASSERT_NE(slice_expr->place_expr, nullptr);
+  ASSERT_EQ(slice_expr->start_expr, nullptr);
+  ASSERT_EQ(slice_expr->end_expr, nullptr);
+
+  auto place = cast_expr<VariableExpr>(slice_expr->place_expr.get());
+
+  ASSERT_EQ(place->name, "arr");
+}

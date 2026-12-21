@@ -588,6 +588,19 @@ void TypeCheckVisitor::check_expr(SliceTypeExpr* node, Type* expected) {
                   expected->kind());
 }
 
+void TypeCheckVisitor::check_expr(SliceExpr* node, Type* expected) {
+  auto inner_type = infer_slice_expr(node);
+  auto type = context->type_interner.get_slice(inner_type);
+
+  if (type != expected) {
+    throw TypeError(node->source_location,
+                    "Expected type {}, got {} from slice expression",
+                    expected->kind(), inner_type->kind());
+  }
+
+  node->resolved_type = type;
+}
+
 void TypeCheckVisitor::check_expr(Expression* expr, Type* expected) {
   switch (expr->expr_kind) {
     case ExpressionKind::IntLiteral:
@@ -639,6 +652,9 @@ void TypeCheckVisitor::check_expr(Expression* expr, Type* expected) {
     case ExpressionKind::SliceType:
       check_expr(cast_expr<SliceTypeExpr>(expr), expected);
       break;
+
+    case ExpressionKind::Slice:
+      throw std::runtime_error("Not implemented yet...");
   }
 }
 
@@ -878,6 +894,81 @@ auto TypeCheckVisitor::infer_expr(ArrayLiteralExpr* node) -> Type* {
   return node->array_type;
 }
 
+auto TypeCheckVisitor::infer_slice_expr(SliceExpr* node) -> Type* {
+  verify_place_expr(node->place_expr.get(), "Cannot use slice");
+
+  auto place_type = infer_expr(node->place_expr.get());
+  if (!place_type->flags().test(TypeFlag::Indexable)) {
+    throw TypeError(
+        node->source_location,
+        "Slice operator '[start:end]' only applies to indexable types. "
+        "Here it was applied to: {}",
+        place_type->kind());
+  }
+
+  node->place_type = place_type;
+
+  // Same rules as indexes
+  auto uint64 = context->type_interner.get_uint64();
+  if (node->start_expr) check_expr(node->start_expr.get(), uint64);
+  if (node->end_expr) check_expr(node->end_expr.get(), uint64);
+
+  Type* inner_type;
+  if (place_type->kind() == TypeKind::Array) {
+    auto array_type = cast<ArrayType>(place_type);
+    auto start_literal = node->start_expr && node->start_expr->expr_kind ==
+                                                 ExpressionKind::IntLiteral;
+    auto end_literal = node->end_expr &&
+                       node->end_expr->expr_kind == ExpressionKind::IntLiteral;
+
+    if (start_literal || end_literal) {
+      IntLiteralExpr* start{};
+      IntLiteralExpr* end{};
+
+      if (start_literal) {
+        start = cast_expr<IntLiteralExpr>(node->start_expr.get());
+        if (start->value > array_type->size) {
+          throw TypeError(
+              node->source_location,
+              "Array size is {}, attempted to slice outside that range "
+              "with start value {}",
+              array_type->size, start->value.convert_to<uint64_t>());
+        }
+      }
+
+      if (end_literal) {
+        end = cast_expr<IntLiteralExpr>(node->end_expr.get());
+        if (end->value > array_type->size) {
+          throw TypeError(
+              node->source_location,
+              "Array size is {}, attempted to slice outside that range "
+              "with end value {}",
+              array_type->size, end->value.convert_to<uint64_t>());
+        }
+      }
+
+      if (start_literal && end_literal) {
+        if (start->value > end->value) {
+          throw TypeError(node->source_location,
+                          "Invalid slice indices: [{} > {}]",
+                          start->value.convert_to<uint64_t>(),
+                          end->value.convert_to<uint64_t>());
+        }
+      }
+    }
+
+    inner_type = array_type->base;
+  } else if (place_type->kind() == TypeKind::Slice) {
+    auto slice_type = cast<SliceType>(place_type);
+    inner_type = slice_type->base;
+  } else {
+    throw TypeError(node->source_location,
+                    "Access not implemented for type: {}", place_type->kind());
+  }
+
+  return inner_type;
+}
+
 auto TypeCheckVisitor::infer_array_access(IndexExpr* node) -> Type* {
   verify_place_expr(node->place_expr.get(),
                     "Cannot use array access operator '[]' on");
@@ -959,6 +1050,13 @@ auto TypeCheckVisitor::infer_expr(SliceTypeExpr* node) -> Type* {
   return slice_type;
 }
 
+auto TypeCheckVisitor::infer_expr(SliceExpr* node) -> Type* {
+  auto inner_type = infer_slice_expr(node);
+
+  node->resolved_type = context->type_interner.get_slice(inner_type);
+  return node->resolved_type;
+}
+
 auto TypeCheckVisitor::infer_expr(Expression* expr) -> Type* {
   switch (expr->expr_kind) {
     case ExpressionKind::IntLiteral:
@@ -991,6 +1089,8 @@ auto TypeCheckVisitor::infer_expr(Expression* expr) -> Type* {
       return infer_expr(cast_expr<DotAccessExpr>(expr));
     case ExpressionKind::SliceType:
       return infer_expr(cast_expr<SliceTypeExpr>(expr));
+    case ExpressionKind::Slice:
+      return infer_expr(cast_expr<SliceExpr>(expr));
   }
 }
 

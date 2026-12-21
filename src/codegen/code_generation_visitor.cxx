@@ -32,6 +32,11 @@ CodegenVisitor::CodegenVisitor(Context* context) : context(context) {
   auto* printf_type =
       llvm::FunctionType::get(llvm::Type::getInt32Ty(*llvm_context),
                               {llvm::PointerType::get(*llvm_context, 0)}, true);
+  auto* dprintf_type =
+      llvm::FunctionType::get(llvm::Type::getInt32Ty(*llvm_context),
+                              {llvm::Type::getInt32Ty(*llvm_context),
+                               llvm::PointerType::get(*llvm_context, 0)},
+                              true);
 
   auto* abort_type =
       llvm::FunctionType::get(llvm::Type::getVoidTy(*llvm_context), {});
@@ -40,6 +45,8 @@ CodegenVisitor::CodegenVisitor(Context* context) : context(context) {
                          *llvm_module);
   llvm::Function::Create(abort_type, llvm::Function::ExternalLinkage, "abort",
                          *llvm_module);
+  llvm::Function::Create(dprintf_type, llvm::Function::ExternalLinkage,
+                         "dprintf", *llvm_module);
 }
 
 void CodegenVisitor::visit(Statement* stmt) {
@@ -114,6 +121,8 @@ auto CodegenVisitor::emit_value(Expression* expr) -> llvm::Value* {
       return emit_value(cast_expr<IndexExpr>(expr));
     case ExpressionKind::DotAccess:
       return emit_value(cast_expr<DotAccessExpr>(expr));
+    case ExpressionKind::Slice:
+      throw std::runtime_error("I'm on my may... not built yet");
     case ExpressionKind::Type:
     case ExpressionKind::SliceType:
     case ExpressionKind::PointerType:
@@ -701,7 +710,37 @@ auto CodegenVisitor::get_slice_field(SliceType* slice_type,
   }
 }
 
-// auto CodegenVisitor::checked_index(IndexExpr* expr) -> llvm::Value* {}
+void CodegenVisitor::emit_bounds_check(SliceType* slice_type,
+                                       Expression* place_expr,
+                                       llvm::Value* index) {
+  auto len = get_slice_field(slice_type, place_expr, SliceField::Length);
+
+  auto cond = llvm_builder->CreateICmpULT(index, len, "ult.tmp");
+
+  auto if_inside = llvm::BasicBlock::Create(*llvm_context, "bounds.inside",
+                                            current_function);
+
+  auto if_outside = llvm::BasicBlock::Create(*llvm_context, "bounds.outside",
+                                             current_function);
+
+  llvm_builder->CreateCondBr(cond, if_inside, if_outside);
+  llvm_builder->SetInsertPoint(if_outside);
+
+  auto fmt = llvm_builder->CreateGlobalStringPtr(
+      "Abort: Attemped to access array outside bounds. Index: %lli, array "
+      "length: %lli\n",
+      "abort.fmt");
+
+  auto* dprintf_fn = llvm_module->getFunction("dprintf");
+  auto* abort_fn = llvm_module->getFunction("abort");
+
+  llvm_builder->CreateCall(dprintf_fn->getFunctionType(), dprintf_fn,
+                           {llvm_builder->getInt32(2), fmt, index, len});
+  llvm_builder->CreateCall(abort_fn->getFunctionType(), abort_fn, {});
+  llvm_builder->CreateUnreachable();
+
+  llvm_builder->SetInsertPoint(if_inside);
+}
 
 auto CodegenVisitor::emit_index_address(IndexExpr* access) -> llvm::Value* {
   llvm::Value* place{};
@@ -721,35 +760,7 @@ auto CodegenVisitor::emit_index_address(IndexExpr* access) -> llvm::Value* {
       place = get_slice_field(slice_type, access->place_expr.get(),
                               SliceField::Ptr);
 
-      // emit a bounds check..
-      auto len = get_slice_field(slice_type, access->place_expr.get(),
-                                 SliceField::Length);
-
-      auto cond = llvm_builder->CreateICmpULT(index, len, "ult.tmp");
-
-      auto if_inside = llvm::BasicBlock::Create(*llvm_context, "bounds.inside",
-                                                current_function);
-
-      auto if_outside = llvm::BasicBlock::Create(
-          *llvm_context, "bounds.outside", current_function);
-
-      llvm_builder->CreateCondBr(cond, if_inside, if_outside);
-      llvm_builder->SetInsertPoint(if_outside);
-
-      auto fmt = llvm_builder->CreateGlobalStringPtr(
-          "Abort: Attemped to access array outside bounds. Index: %lli, array "
-          "length: %lli\n",
-          "abort.fmt");
-
-      auto* printf_fn = llvm_module->getFunction("printf");
-      auto* abort_fn = llvm_module->getFunction("abort");
-
-      llvm_builder->CreateCall(printf_fn->getFunctionType(), printf_fn,
-                               {fmt, index, len});
-      llvm_builder->CreateCall(abort_fn->getFunctionType(), abort_fn, {});
-      llvm_builder->CreateUnreachable();
-
-      llvm_builder->SetInsertPoint(if_inside);
+      emit_bounds_check(slice_type, access->place_expr.get(), index);
 
       return llvm_builder->CreateGEP(
           get_llvm_type(access->source_location, slice_type->base), place,

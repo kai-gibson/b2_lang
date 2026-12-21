@@ -607,3 +607,18 @@ TEST(CodegenTest, ProducesArrayAccessOnSlices) {
   RUN(output, program);
   ASSERT_EQ(output, 6);
 }
+
+TEST(CodegenTest, CrashesOnOOBAccess) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+      slice = &array
+    
+      return slice[10]
+    end
+  )";
+
+  ASSERT_DEATH(
+      RUN(output, program),
+      ".*Attemped to access array outside bounds. Index: 10, array length: 8");
+}

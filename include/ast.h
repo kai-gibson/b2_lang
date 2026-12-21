@@ -64,7 +64,7 @@ enum class ExpressionKind : uint8_t {
   ArrayAccess,
   DotAccess,
   SliceType,
-  // Slice,
+  Slice,
 };
 
 struct Expression : Node {
@@ -114,6 +114,7 @@ struct VariableAssignmentStmt : Statement {
 
 struct VariableDeclarationStmt : Statement {
   static constexpr StatementKind KIND = StatementKind::VariableDeclaration;
+
   VariableDeclarationStmt(SourceLocation source_location, std::string name,
                           std::unique_ptr<Expression> value,
                           std::unique_ptr<Expression> type_identifier)
@@ -374,22 +375,23 @@ struct SliceTypeExpr : Expression {
   std::unique_ptr<Expression> base_type;
 };
 
-// struct SliceExpr : Expression {
-//   static constexpr ExpressionKind KIND = ExpressionKind::Slice;
-//   SliceExpr(SourceLocation source_location,
-//             std::unique_ptr<Expression> place_expr,
-//             std::unique_ptr<Expression> start_expr,
-//             std::unique_ptr<Expression> end_expr)
-//       : Expression(source_location, KIND),
-//         place_expr(std::move(place_expr)),
-//         start_expr(std::move(start_expr)),
-//         end_expr(std::move(end_expr)) {}
-//
-//   Type* place_type;
-//   std::unique_ptr<Expression> place_expr;
-//   std::unique_ptr<Expression> start_expr = nullptr;
-//   std::unique_ptr<Expression> end_expr = nullptr;
-// };
+struct SliceExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::Slice;
+  SliceExpr(SourceLocation source_location,
+            std::unique_ptr<Expression> place_expr,
+            std::unique_ptr<Expression> start_expr,
+            std::unique_ptr<Expression> end_expr)
+      : Expression(source_location, KIND),
+        place_expr(std::move(place_expr)),
+        start_expr(std::move(start_expr)),
+        end_expr(std::move(end_expr)) {}
+
+  Type* place_type{};
+  Type* resolved_type{};
+  std::unique_ptr<Expression> place_expr;
+  std::unique_ptr<Expression> start_expr = nullptr;
+  std::unique_ptr<Expression> end_expr = nullptr;
+};
 
 template <class T>
 auto cast_node(Node* node) -> T* {

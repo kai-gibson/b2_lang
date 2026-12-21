@@ -134,6 +134,7 @@ class TypeCheckVisitor {
   void check_expr(IndexExpr* node, Type* expected);
   void check_expr(DotAccessExpr* node, Type* expected);
   void check_expr(SliceTypeExpr* node, Type* expected);
+  void check_expr(SliceExpr* node, Type* expected);
   void check_func_args(FunctionCallExpr* call, FunctionType* target_func);
 
   auto infer_expr(Expression* expr) -> Type*;
@@ -152,6 +153,7 @@ class TypeCheckVisitor {
   auto infer_expr(IndexExpr* node) -> Type*;
   auto infer_expr(DotAccessExpr* node) -> Type*;
   auto infer_expr(SliceTypeExpr* node) -> Type*;
+  auto infer_expr(SliceExpr* node) -> Type*;
 
   auto block_statement(std::vector<std::unique_ptr<Statement>>& statements)
       -> void;
@@ -164,6 +166,7 @@ class TypeCheckVisitor {
   auto resolve_literal_pair(const BinaryExpr* bin, Type** left, Type** right)
       -> Type*;
   auto infer_array_access(IndexExpr* node) -> Type*;
+  auto infer_slice_expr(SliceExpr* node) -> Type*;
 
   VariableScopeStack variable_scope_stack;
   std::unordered_map<std::string, Type*> function_map;
