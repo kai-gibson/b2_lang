@@ -752,3 +752,34 @@ TEST(CodegenTest, ProducesSliceTheSameAsAddressOf) {
   RUN(output, program);
   ASSERT_EQ(output, 36);
 }
+
+TEST(CodegenTest, ProducesComplexSliceExpr) {
+  constexpr auto program = R"(
+    func sum(slice: []Int32) -> Int32
+      index: UInt64 = 0
+      sum = 0
+      loop 
+        if index >= slice.length break end
+
+        set sum = sum + slice[index] 
+        set index = index + 1
+      end
+                                           
+      return sum
+    end
+    
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+    
+      slice = array[3:5]
+      slice2 = slice[0:2]
+    
+      result = sum(slice2)
+    
+      return result
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 9);
+}

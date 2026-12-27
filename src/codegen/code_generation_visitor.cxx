@@ -894,7 +894,8 @@ void CodegenVisitor::emit_aggregate(SliceExpr* node, llvm::Value* destination) {
     auto len = get_slice_field(slice_type, place_expr, SliceField::Length);
 
     end = node->end_expr ? emit_value(node->end_expr.get()) : len;
-    emit_bounds_check(slice_type, place_expr, end, len);
+    auto end_bounds = llvm_builder->CreateAdd(end, llvm_builder->getInt64(1));
+    emit_bounds_check(slice_type, place_expr, end, end_bounds);
   } else if (node->place_type->kind() == TypeKind::Array) {
     auto array_type = cast<ArrayType>(node->place_type);
 
