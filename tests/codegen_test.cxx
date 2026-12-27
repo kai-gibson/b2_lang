@@ -783,3 +783,35 @@ TEST(CodegenTest, ProducesComplexSliceExpr) {
   RUN(output, program);
   ASSERT_EQ(output, 9);
 }
+
+TEST(CodegenTest, CrashesOnSliceStartOutsideBounds) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+      slice = &array
+      slice2 = slice[9:]
+    
+      return slice[3]
+    end
+  )";
+
+  ASSERT_DEATH(
+      RUN(output, program),
+      ".*Attemped to access array outside bounds. Index: 9, array length: 8");
+}
+
+TEST(CodegenTest, CrashesOnSliceEndOutsideBounds) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+      slice = &array
+      slice2 = slice[3:9]
+    
+      return slice[3]
+    end
+  )";
+
+  ASSERT_DEATH(
+      RUN(output, program),
+      ".*Attemped to access array outside bounds. Index: 9, array length: 8");
+}

@@ -77,7 +77,8 @@ class CodegenVisitor {
   auto emit_index_address(Type* place_type, Expression* place_expr,
                           llvm::Value* index) -> llvm::Value*;
   void emit_bounds_check(SliceType* slice_type, Expression* place_expr,
-                         llvm::Value* index, llvm::Value* len);
+                         llvm::Value* index, llvm::Value* len,
+                         bool slice_end = false);
 
   void emit_and_store(Type* value_type, Expression* expr,
                       llvm::Value* destination);

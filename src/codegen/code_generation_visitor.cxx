@@ -715,9 +715,14 @@ auto CodegenVisitor::get_slice_field(SliceType* slice_type,
 
 void CodegenVisitor::emit_bounds_check(SliceType* slice_type,
                                        Expression* place_expr,
-                                       llvm::Value* index, llvm::Value* len) {
-  auto cond = llvm_builder->CreateICmpULT(index, len, "ult.tmp");
+                                       llvm::Value* index, llvm::Value* len,
+                                       bool slice_end) {
+  llvm::Value* end_index = len;
+  if (slice_end) {
+    end_index = llvm_builder->CreateAdd(len, llvm_builder->getInt64(1));
+  }
 
+  auto cond = llvm_builder->CreateICmpULT(index, end_index, "ult.tmp");
   auto if_inside = llvm::BasicBlock::Create(*llvm_context, "bounds.inside",
                                             current_function);
 
@@ -894,8 +899,7 @@ void CodegenVisitor::emit_aggregate(SliceExpr* node, llvm::Value* destination) {
     auto len = get_slice_field(slice_type, place_expr, SliceField::Length);
 
     end = node->end_expr ? emit_value(node->end_expr.get()) : len;
-    auto end_bounds = llvm_builder->CreateAdd(end, llvm_builder->getInt64(1));
-    emit_bounds_check(slice_type, place_expr, end, end_bounds);
+    emit_bounds_check(slice_type, place_expr, end, len, true);
   } else if (node->place_type->kind() == TypeKind::Array) {
     auto array_type = cast<ArrayType>(node->place_type);
 
