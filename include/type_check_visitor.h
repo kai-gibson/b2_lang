@@ -135,6 +135,7 @@ class TypeCheckVisitor {
   void check_expr(DotAccessExpr* node, Type* expected);
   void check_expr(SliceTypeExpr* node, Type* expected);
   void check_expr(SliceExpr* node, Type* expected);
+
   void check_func_args(FunctionCallExpr* call, FunctionType* target_func);
 
   auto infer_expr(Expression* expr) -> Type*;

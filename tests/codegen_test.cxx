@@ -622,3 +622,133 @@ TEST(CodegenTest, CrashesOnOOBAccess) {
       RUN(output, program),
       ".*Attemped to access array outside bounds. Index: 10, array length: 8");
 }
+
+TEST(CodegenTest, ProducesSliceExpression) {
+  constexpr auto program = R"(
+    func sum(slice: []Int32) -> Int32
+      index: UInt64 = 0
+      sum = 0
+      loop 
+        if index >= slice.length break end
+
+        set sum = sum + slice[index] 
+        set index = index + 1
+      end
+
+      return sum
+    end
+    
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+    
+      return sum(array[1:5])
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 14);
+}
+
+TEST(CodegenTest, ProducesSliceExpressionNoStart) {
+  constexpr auto program = R"(
+    func sum(slice: []Int32) -> Int32
+      index: UInt64 = 0
+      sum = 0
+      loop 
+        if index >= slice.length break end
+
+        set sum = sum + slice[index] 
+        set index = index + 1
+      end
+
+      return sum
+    end
+    
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+    
+      return sum(array[:5])
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 15);
+}
+
+TEST(CodegenTest, ProducesSliceExpressionNoEnd) {
+  constexpr auto program = R"(
+    func sum(slice: []Int32) -> Int32
+      index: UInt64 = 0
+      sum = 0
+      loop 
+        if index >= slice.length break end
+
+        set sum = sum + slice[index] 
+        set index = index + 1
+      end
+
+      return sum
+    end
+    
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+    
+      return sum(array[5:])
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 21);
+}
+
+TEST(CodegenTest, ProducesSliceExpressionNoStartNoEnd) {
+  constexpr auto program = R"(
+    func sum(slice: []Int32) -> Int32
+      index: UInt64 = 0
+      sum = 0
+      loop 
+        if index >= slice.length break end
+
+        set sum = sum + slice[index] 
+        set index = index + 1
+      end
+
+      return sum
+    end
+    
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+    
+      return sum(array[:])
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 36);
+}
+
+TEST(CodegenTest, ProducesSliceTheSameAsAddressOf) {
+  constexpr auto program = R"(
+    func sum(slice: []Int32) -> Int32
+      index: UInt64 = 0
+      sum = 0
+      loop 
+        if index >= slice.length break end
+
+        set sum = sum + slice[index] 
+        set index = index + 1
+      end
+
+      return sum
+    end
+    
+    func main() -> Int32
+      array = [1, 2, 3, 4, 5, 6, 7, 8]
+    
+      return sum(&array)
+    end
+  )";
+
+  RUN(output, program);
+  ASSERT_EQ(output, 36);
+}

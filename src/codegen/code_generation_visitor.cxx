@@ -677,7 +677,10 @@ auto CodegenVisitor::emit_address(Expression* expr) -> llvm::Value* {
       return alloca;
     }
     case ExpressionKind::ArrayAccess: {
-      return emit_index_address(cast_expr<IndexExpr>(expr));
+      auto access = cast_expr<IndexExpr>(expr);
+      auto index = emit_value(access->index_value.get());
+      return emit_index_address(access->place_type, access->place_expr.get(),
+                                index);
     }
     default:
       throw CodegenError(expr->source_location,
@@ -712,9 +715,7 @@ auto CodegenVisitor::get_slice_field(SliceType* slice_type,
 
 void CodegenVisitor::emit_bounds_check(SliceType* slice_type,
                                        Expression* place_expr,
-                                       llvm::Value* index) {
-  auto len = get_slice_field(slice_type, place_expr, SliceField::Length);
-
+                                       llvm::Value* index, llvm::Value* len) {
   auto cond = llvm_builder->CreateICmpULT(index, len, "ult.tmp");
 
   auto if_inside = llvm::BasicBlock::Create(*llvm_context, "bounds.inside",
@@ -742,39 +743,40 @@ void CodegenVisitor::emit_bounds_check(SliceType* slice_type,
   llvm_builder->SetInsertPoint(if_inside);
 }
 
-auto CodegenVisitor::emit_index_address(IndexExpr* access) -> llvm::Value* {
+auto CodegenVisitor::emit_index_address(Type* place_type,
+                                        Expression* place_expr,
+                                        llvm::Value* index) -> llvm::Value* {
   llvm::Value* place{};
 
-  auto index = emit_value(access->index_value.get());
-
-  switch (access->place_type->kind()) {
+  switch (place_type->kind()) {
     case TypeKind::Array: {
-      place = emit_address(access->place_expr.get());
+      place = emit_address(place_expr);
 
       return llvm_builder->CreateInBoundsGEP(
-          get_llvm_type(access->source_location, access->place_type), place,
+          get_llvm_type(place_expr->source_location, place_type), place,
           {llvm_builder->getInt64(0), index});
     }
     case TypeKind::Slice: {
-      auto slice_type = cast<SliceType>(access->place_type);
-      place = get_slice_field(slice_type, access->place_expr.get(),
-                              SliceField::Ptr);
-
-      emit_bounds_check(slice_type, access->place_expr.get(), index);
+      auto slice_type = cast<SliceType>(place_type);
+      place = get_slice_field(slice_type, place_expr, SliceField::Ptr);
+      auto len = get_slice_field(slice_type, place_expr, SliceField::Length);
+      emit_bounds_check(slice_type, place_expr, index, len);
 
       return llvm_builder->CreateGEP(
-          get_llvm_type(access->source_location, slice_type->base), place,
+          get_llvm_type(place_expr->source_location, slice_type->base), place,
           {index});
     }
     default:
-      throw CodegenError(access->source_location,
+      throw CodegenError(place_expr->source_location,
                          "Forgot to handle this case. Type: {}",
-                         access->place_type->kind());
+                         place_type->kind());
   }
 }
 
 auto CodegenVisitor::emit_value(IndexExpr* access) -> llvm::Value* {
-  auto addr = emit_index_address(access);
+  auto index = emit_value(access->index_value.get());
+  auto addr =
+      emit_index_address(access->place_type, access->place_expr.get(), index);
   return llvm_builder->CreateLoad(
       get_llvm_type(access->source_location, access->resolved_type), addr);
 }
@@ -874,6 +876,43 @@ void CodegenVisitor::emit_aggregate(VariableExpr* node,
                              size);
 }
 
+void CodegenVisitor::emit_aggregate(SliceExpr* node, llvm::Value* destination) {
+  auto llvm_type = get_llvm_type(node->source_location, node->resolved_type);
+
+  auto start = node->start_expr ? emit_value(node->start_expr.get())
+                                : llvm_builder->getInt64(0);
+  llvm::Value* end{};
+
+  // get the start pointer
+  auto start_ptr =
+      emit_index_address(node->place_type, node->place_expr.get(), start);
+
+  // slices are bounds checked at runtime. Array ranges are already checked.
+  if (node->place_type->kind() == TypeKind::Slice) {
+    auto slice_type = cast<SliceType>(node->place_type);
+    auto place_expr = node->place_expr.get();
+    auto len = get_slice_field(slice_type, place_expr, SliceField::Length);
+
+    end = node->end_expr ? emit_value(node->end_expr.get()) : len;
+    emit_bounds_check(slice_type, place_expr, end, len);
+  } else if (node->place_type->kind() == TypeKind::Array) {
+    auto array_type = cast<ArrayType>(node->place_type);
+
+    end = node->end_expr ? emit_value(node->end_expr.get())
+                         : llvm_builder->getInt64(array_type->size);
+  } else {
+    throw CodegenError(node->source_location,
+                       "Shouldn't emit slice expression on non-indexable type");
+  }
+
+  auto slice_length = llvm_builder->CreateSub(end, start, "slice.length");
+
+  auto ptr = llvm_builder->CreateStructGEP(llvm_type, destination, 0);
+  auto len = llvm_builder->CreateStructGEP(llvm_type, destination, 1);
+  llvm_builder->CreateStore(start_ptr, ptr);
+  llvm_builder->CreateStore(slice_length, len);
+}
+
 void CodegenVisitor::emit_aggregate(Expression* expr,
                                     llvm::Value* destination) {
   switch (expr->expr_kind) {
@@ -885,6 +924,9 @@ void CodegenVisitor::emit_aggregate(Expression* expr,
       break;
     case ExpressionKind::Variable:
       emit_aggregate(cast_expr<VariableExpr>(expr), destination);
+      break;
+    case ExpressionKind::Slice:
+      emit_aggregate(cast_expr<SliceExpr>(expr), destination);
       break;
     default:
       throw CodegenError(expr->source_location,

@@ -766,10 +766,27 @@ TEST(TypeCheckTest, ChecksInt32FromDeref) {
   ASSERT_EQ(deref->resolved_type->kind(), TypeKind::Int32);
 }
 
-TEST(TypeCheckTest, ChecksSliceExprWithIntLiterals) {
+TEST(TypeCheckTest, InfersSliceExprWithIntLiterals) {
   CHECK_STMTS(stmts, R"(
     array = [1, 2, 3, 4, 5, 6]
     slice = array[3:6]
+  )");
+
+  ASSERT_EQ(stmts.size(), 2);
+  auto arr = cast_stmt<VariableDeclarationStmt>(stmts.at(0).get());
+
+  ASSERT_EQ(arr->declaration_type->kind(), TypeKind::Array);
+  auto slice_decl = cast_stmt<VariableDeclarationStmt>(stmts.at(1).get());
+  ASSERT_EQ(slice_decl->declaration_type->kind(), TypeKind::Slice);
+
+  auto slice_type = cast<SliceType>(slice_decl->declaration_type);
+  ASSERT_EQ(slice_type->base->kind(), TypeKind::Int32);
+}
+
+TEST(TypeCheckTest, ChecksSliceExprWithIntLiterals) {
+  CHECK_STMTS(stmts, R"(
+    array = [1, 2, 3, 4, 5, 6]
+    slice: []Int32 = array[3:6]
   )");
 
   ASSERT_EQ(stmts.size(), 2);

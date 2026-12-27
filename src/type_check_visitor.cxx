@@ -654,7 +654,8 @@ void TypeCheckVisitor::check_expr(Expression* expr, Type* expected) {
       break;
 
     case ExpressionKind::Slice:
-      throw std::runtime_error("Not implemented yet...");
+      check_expr(cast_expr<SliceExpr>(expr), expected);
+      break;
   }
 }
 

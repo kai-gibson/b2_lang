@@ -17,11 +17,11 @@ enum class NodeKind : uint8_t {
 };
 
 struct Node {
-  SourceLocation source_location;
   NodeKind node_kind;
+  SourceLocation source_location;
 
   Node(SourceLocation source_location, NodeKind node_kind)
-      : source_location(source_location), node_kind(node_kind) {}
+      : node_kind(node_kind), source_location(source_location) {}
 };
 
 enum class StatementKind : uint8_t {
@@ -68,8 +68,8 @@ enum class ExpressionKind : uint8_t {
 };
 
 struct Expression : Node {
-  static constexpr NodeKind KIND = NodeKind::Expression;
   ExpressionKind expr_kind;
+  static constexpr NodeKind KIND = NodeKind::Expression;
 
   Expression(SourceLocation source_location, ExpressionKind expr_kind)
       : Node(source_location, KIND), expr_kind(expr_kind) {}
