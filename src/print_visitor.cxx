@@ -75,6 +75,9 @@ void PrintVisitor::visit(Expression* expr) {
     case ExpressionKind::Slice:
       visit(cast_expr<SliceExpr>(expr));
       return;
+    case ExpressionKind::StringLiteral:
+      visit(cast_expr<StringLiteralExpr>(expr));
+      return;
   }
 }
 
@@ -335,3 +338,8 @@ void PrintVisitor::visit(SliceExpr* slice) {
 }
 
 void PrintVisitor::visit(ExpressionStmt* stmt) { visit(stmt->expr.get()); }
+void PrintVisitor::visit(StringLiteralExpr* expr) {
+  auto node = printer.add_node(expr->expr_kind);
+  printer.add_string_value(expr->value);
+  print_type(expr->resolved_type);
+}

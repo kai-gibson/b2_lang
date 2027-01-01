@@ -73,7 +73,7 @@ auto Lexer::parse_string_literal() -> Token {
   }
 
   advance();
-  auto string = data.substr(start, index - start);
+  auto string = data.substr(start, index - start - 1);
 
   return {TokenType::StringLiteral, string, location};
 }

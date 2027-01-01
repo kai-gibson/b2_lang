@@ -67,6 +67,7 @@ class Parser {
   auto parse_address_of_expression(int32_t binding_power_min)
       -> std::unique_ptr<Expression>;
   auto parse_array_literal() -> std::unique_ptr<Expression>;
+  auto parse_string_literal() -> std::unique_ptr<Expression>;
   auto parse_index_expr(std::unique_ptr<Expression> lhs)
       -> std::unique_ptr<Expression>;
 

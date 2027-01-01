@@ -92,6 +92,7 @@ struct PrintVisitor {
   void visit(ExpressionStmt* stmt);
   void visit(Node* node);
   void visit(SliceExpr* node);
+  void visit(StringLiteralExpr* node);
 };
 
 #endif  // PRINT_VISITOR_H

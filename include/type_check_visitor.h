@@ -135,6 +135,7 @@ class TypeCheckVisitor {
   void check_expr(DotAccessExpr* node, Type* expected);
   void check_expr(SliceTypeExpr* node, Type* expected);
   void check_expr(SliceExpr* node, Type* expected);
+  void check_expr(StringLiteralExpr* node, Type* expected);
 
   void check_func_args(FunctionCallExpr* call, FunctionType* target_func);
 
@@ -155,6 +156,7 @@ class TypeCheckVisitor {
   auto infer_expr(DotAccessExpr* node) -> Type*;
   auto infer_expr(SliceTypeExpr* node) -> Type*;
   auto infer_expr(SliceExpr* node) -> Type*;
+  auto infer_expr(StringLiteralExpr* node) -> Type*;
 
   auto block_statement(std::vector<std::unique_ptr<Statement>>& statements)
       -> void;

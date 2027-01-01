@@ -1,5 +1,6 @@
 #include "codegen/code_generation_visitor.h"
 
+#include <llvm/IR/GlobalVariable.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Verifier.h>
 
@@ -121,8 +122,12 @@ auto CodegenVisitor::emit_value(Expression* expr) -> llvm::Value* {
       return emit_value(cast_expr<IndexExpr>(expr));
     case ExpressionKind::DotAccess:
       return emit_value(cast_expr<DotAccessExpr>(expr));
+
+    case ExpressionKind::StringLiteral:
     case ExpressionKind::Slice:
-      throw std::runtime_error("I'm on my may... not built yet");
+      throw CodegenError(expr->source_location,
+                         "Can't emit value from aggregate node {}",
+                         expr->expr_kind);
     case ExpressionKind::Type:
     case ExpressionKind::SliceType:
     case ExpressionKind::PointerType:
@@ -377,12 +382,45 @@ void CodegenVisitor::visit(ProgramStmt* stmt) {
 
 void CodegenVisitor::visit(ShowStmt* stmt) {
   llvm::Constant* fmt;
+
+  if (stmt->expr_type->kind() == TypeKind::Slice) {
+    auto slice_type = cast<SliceType>(stmt->expr_type);
+    if (slice_type->base->kind() != TypeKind::UInt8) {
+      throw CodegenError(stmt->source_location,
+                         "Show not implemented for slices");
+    }
+
+    fmt = llvm_builder->CreateGlobalStringPtr("%.*s\n", "fmt");
+    auto* printf_fn = llvm_module->getFunction("printf");
+
+    llvm::Value* place{};
+    if (stmt->expr->expr_kind == ExpressionKind::Slice) {
+      auto slice_expr = cast_expr<SliceExpr>(stmt->expr.get());
+      auto llvm_type =
+          get_llvm_type(stmt->expr->source_location, stmt->expr_type);
+      auto tmp = create_alloca(llvm_type, nullptr, "slice.tmp");
+
+      emit_aggregate(slice_expr, tmp);
+      place = tmp;
+    } else {
+      place = emit_address(stmt->expr.get());
+    }
+
+    auto ptr = emit_slice_field(&stmt->expr->source_location, slice_type, place,
+                                SliceField::Ptr);
+    auto len = emit_slice_field(&stmt->expr->source_location, slice_type, place,
+                                SliceField::Length);
+    llvm_builder->CreateCall(printf_fn->getFunctionType(), printf_fn,
+                             {fmt, len, ptr});
+    return;
+  }
+
   switch (stmt->expr_type->kind()) {
     case TypeKind::Int8:
       fmt = llvm_builder->CreateGlobalStringPtr("%hhd\n", "fmt");
       break;
     case TypeKind::UInt8:
-      fmt = llvm_builder->CreateGlobalStringPtr("%hhi\n", "fmt");
+      fmt = llvm_builder->CreateGlobalStringPtr("%lli\n", "fmt");
       break;
     case TypeKind::Int16:
       fmt = llvm_builder->CreateGlobalStringPtr("%hd\n", "fmt");
@@ -682,9 +720,42 @@ auto CodegenVisitor::emit_address(Expression* expr) -> llvm::Value* {
       return emit_index_address(access->place_type, access->place_expr.get(),
                                 index);
     }
-    default:
+    case ExpressionKind::Slice: {
+      auto slice_expr = cast_expr<SliceExpr>(expr);
+      auto llvm_type =
+          get_llvm_type(slice_expr->source_location, slice_expr->resolved_type);
+      auto tmp = create_alloca(llvm_type, nullptr, "slice.tmp");
+
+      emit_aggregate(slice_expr, tmp);
+      return tmp;
+    }
+    default: {
       throw CodegenError(expr->source_location,
-                         "Expression is not an addressable space");
+                         "Expression {} is not an addressable space",
+                         expr->expr_kind);
+    }
+  }
+}
+
+auto CodegenVisitor::emit_slice_field(SourceLocation* source_location,
+                                      SliceType* slice_type,
+                                      llvm::Value* alloca, SliceField field)
+    -> llvm::Value* {
+  switch (field) {
+    case SliceField::Ptr: {
+      auto ptr_type = llvm::PointerType::getUnqual(*llvm_context);
+      auto gep = llvm_builder->CreateStructGEP(
+          get_llvm_type(*source_location, slice_type), alloca, 0);
+
+      return llvm_builder->CreateLoad(ptr_type, gep, "slice.ptr");
+    }
+    case SliceField::Length: {
+      auto gep = llvm_builder->CreateStructGEP(
+          get_llvm_type(*source_location, slice_type), alloca, 1);
+
+      return llvm_builder->CreateLoad(llvm::Type::getInt64Ty(*llvm_context),
+                                      gep, "slice.len");
+    }
   }
 }
 
@@ -692,25 +763,8 @@ auto CodegenVisitor::get_slice_field(SliceType* slice_type,
                                      Expression* place_expr, SliceField field)
     -> llvm::Value* {
   auto place_addr = emit_address(place_expr);
-
-  switch (field) {
-    case SliceField::Ptr: {
-      auto ptr_type = llvm::PointerType::getUnqual(*llvm_context);
-      auto gep = llvm_builder->CreateStructGEP(
-          get_llvm_type(place_expr->source_location, slice_type), place_addr,
-          0);
-
-      return llvm_builder->CreateLoad(ptr_type, gep, "slice.ptr");
-    }
-    case SliceField::Length: {
-      auto gep = llvm_builder->CreateStructGEP(
-          get_llvm_type(place_expr->source_location, slice_type), place_addr,
-          1);
-
-      return llvm_builder->CreateLoad(llvm::Type::getInt64Ty(*llvm_context),
-                                      gep, "slice.len");
-    }
-  }
+  return emit_slice_field(&place_expr->source_location, slice_type, place_addr,
+                          field);
 }
 
 void CodegenVisitor::emit_bounds_check(SliceType* slice_type,
@@ -918,6 +972,52 @@ void CodegenVisitor::emit_aggregate(SliceExpr* node, llvm::Value* destination) {
   llvm_builder->CreateStore(slice_length, len);
 }
 
+void CodegenVisitor::emit_aggregate(StringLiteralExpr* node,
+                                    llvm::Value* destination) {
+  if (!node->value.empty() && node->value.back() == '\0') {
+    node->value.remove_suffix(1);
+  }
+
+  llvm::StringRef str_ref{node->value.data(), node->value.size()};
+  auto* str_const =
+      llvm::ConstantDataArray::getString(*llvm_context, str_ref, false);
+
+  auto* str = new llvm::GlobalVariable(*llvm_module, str_const->getType(), true,
+                                       llvm::GlobalValue::PrivateLinkage,
+                                       str_const, "string.literal");
+  // auto str = llvm_builder->CreateGlobalString(str_ref, "string.literal");
+  switch (node->resolved_type->kind()) {
+    case TypeKind::Array: {
+      // Write string bytes into the destination
+      auto type = get_llvm_type(node->source_location, node->resolved_type);
+      auto& data_layout = llvm_module->getDataLayout();
+      auto alignment = data_layout.getABITypeAlign(type);
+      auto size = data_layout.getTypeAllocSize(type);
+
+      llvm_builder->CreateMemCpy(destination, alignment, str, alignment, size);
+      break;
+    }
+
+    case TypeKind::Slice: {
+      // Write a slice into the destination
+      auto llvm_type =
+          get_llvm_type(node->source_location, node->resolved_type);
+      auto ptr = llvm_builder->CreateStructGEP(llvm_type, destination, 0);
+      auto len = llvm_builder->CreateStructGEP(llvm_type, destination, 1);
+      llvm_builder->CreateStore(str, ptr);
+      llvm_builder->CreateStore(llvm_builder->getInt64(node->value.size()),
+                                len);
+      break;
+    }
+    default: {
+      throw CodegenError(node->source_location,
+                         "Can't assign string literal to type {}",
+                         node->resolved_type->kind());
+      break;
+    }
+  }
+}
+
 void CodegenVisitor::emit_aggregate(Expression* expr,
                                     llvm::Value* destination) {
   switch (expr->expr_kind) {
@@ -932,6 +1032,9 @@ void CodegenVisitor::emit_aggregate(Expression* expr,
       break;
     case ExpressionKind::Slice:
       emit_aggregate(cast_expr<SliceExpr>(expr), destination);
+      break;
+    case ExpressionKind::StringLiteral:
+      emit_aggregate(cast_expr<StringLiteralExpr>(expr), destination);
       break;
     default:
       throw CodegenError(expr->source_location,

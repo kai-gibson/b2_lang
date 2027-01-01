@@ -784,6 +784,34 @@ TEST(CodegenTest, ProducesComplexSliceExpr) {
   ASSERT_EQ(output, 9);
 }
 
+TEST(CodegenTest, ProducesStringSlice) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      slice = "Hello there!"
+    
+      show slice[:5]
+      return 0
+    end
+  )";
+
+  RUN_OUTPUT(output, output_str, program);
+  ASSERT_EQ(output_str, "Hello\n");
+}
+
+TEST(CodegenTest, ProducesStringArray) {
+  constexpr auto program = R"(
+    func main() -> Int32
+      array: [12]UInt8 = "Hello there!"
+    
+      show array[6:]
+      return 0
+    end
+  )";
+
+  RUN_OUTPUT(output, output_str, program);
+  ASSERT_EQ(output_str, "there!\n");
+}
+
 TEST(CodegenTest, CrashesOnSliceStartOutsideBounds) {
   constexpr auto program = R"(
     func main() -> Int32

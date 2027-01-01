@@ -72,6 +72,7 @@ class CodegenVisitor {
   void emit_aggregate(AddressOfExpr* node, llvm::Value* destination);
   void emit_aggregate(VariableExpr* node, llvm::Value* destination);
   void emit_aggregate(SliceExpr* node, llvm::Value* destination);
+  void emit_aggregate(StringLiteralExpr* node, llvm::Value* destination);
 
   auto emit_address(Expression* expr) -> llvm::Value*;
   auto emit_index_address(Type* place_type, Expression* place_expr,
@@ -94,6 +95,9 @@ class CodegenVisitor {
   enum class SliceField : uint8_t { Ptr, Length };
   auto get_slice_field(SliceType* slice_type, Expression* place_expr,
                        SliceField field) -> llvm::Value*;
+
+  auto emit_slice_field(SourceLocation* source_location, SliceType* slice_type,
+                        llvm::Value* alloca, SliceField field) -> llvm::Value*;
 
   // auto checked_index() -> llvm::Value*;
 

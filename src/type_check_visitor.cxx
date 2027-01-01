@@ -601,6 +601,44 @@ void TypeCheckVisitor::check_expr(SliceExpr* node, Type* expected) {
   node->resolved_type = type;
 }
 
+void TypeCheckVisitor::check_expr(StringLiteralExpr* node, Type* expected) {
+  Type* base{};
+  switch (expected->kind()) {
+    case TypeKind::Array: {
+      auto array_type = cast<ArrayType>(expected);
+      if (array_type->size != node->value.length()) {
+        throw TypeError(
+            node->source_location,
+            "String literal of size {} won't fit in array of size {}",
+            node->value.length(), array_type->size);
+      }
+
+      base = array_type->base;
+      node->resolved_type = array_type;
+      break;
+    }
+
+    case TypeKind::Slice: {
+      auto slice_type = cast<SliceType>(expected);
+      base = slice_type->base;
+      node->resolved_type = slice_type;
+      break;
+    }
+
+    default: {
+      throw TypeError(node->source_location,
+                      "Cannot coerce string literal to type {}",
+                      expected->kind());
+    }
+  }
+
+  if (base != context->type_interner.get_uint8()) {
+    throw TypeError(node->source_location,
+                    "String literal base type has to be UInt8, expected {}",
+                    base->kind());
+  }
+}
+
 void TypeCheckVisitor::check_expr(Expression* expr, Type* expected) {
   switch (expr->expr_kind) {
     case ExpressionKind::IntLiteral:
@@ -655,6 +693,10 @@ void TypeCheckVisitor::check_expr(Expression* expr, Type* expected) {
 
     case ExpressionKind::Slice:
       check_expr(cast_expr<SliceExpr>(expr), expected);
+      break;
+
+    case ExpressionKind::StringLiteral:
+      check_expr(cast_expr<StringLiteralExpr>(expr), expected);
       break;
   }
 }
@@ -1058,6 +1100,13 @@ auto TypeCheckVisitor::infer_expr(SliceExpr* node) -> Type* {
   return node->resolved_type;
 }
 
+auto TypeCheckVisitor::infer_expr(StringLiteralExpr* node) -> Type* {
+  auto type =
+      context->type_interner.get_slice(context->type_interner.get_uint8());
+  node->resolved_type = type;
+  return type;
+}
+
 auto TypeCheckVisitor::infer_expr(Expression* expr) -> Type* {
   switch (expr->expr_kind) {
     case ExpressionKind::IntLiteral:
@@ -1092,6 +1141,8 @@ auto TypeCheckVisitor::infer_expr(Expression* expr) -> Type* {
       return infer_expr(cast_expr<SliceTypeExpr>(expr));
     case ExpressionKind::Slice:
       return infer_expr(cast_expr<SliceExpr>(expr));
+    case ExpressionKind::StringLiteral:
+      return infer_expr(cast_expr<StringLiteralExpr>(expr));
   }
 }
 

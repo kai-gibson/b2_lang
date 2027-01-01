@@ -65,6 +65,7 @@ enum class ExpressionKind : uint8_t {
   DotAccess,
   SliceType,
   Slice,
+  StringLiteral,
 };
 
 struct Expression : Node {
@@ -391,6 +392,15 @@ struct SliceExpr : Expression {
   std::unique_ptr<Expression> place_expr;
   std::unique_ptr<Expression> start_expr = nullptr;
   std::unique_ptr<Expression> end_expr = nullptr;
+};
+
+struct StringLiteralExpr : Expression {
+  static constexpr ExpressionKind KIND = ExpressionKind::StringLiteral;
+  StringLiteralExpr(SourceLocation source_location, std::string_view value)
+      : Expression(source_location, KIND), value(value) {}
+
+  Type* resolved_type{};
+  std::string_view value;
 };
 
 template <class T>

@@ -159,6 +159,8 @@ auto Parser::parse_primary_expression() -> std::unique_ptr<Expression> {
       return parse_identifier_expression();
     case TokenType::LSquareBracket:
       return parse_array_literal();
+    case TokenType::StringLiteral:
+      return parse_string_literal();
     default:
       throw ParseError(peek().source_location,
                        "Unexpected primary expression: {}", peek().type);
@@ -568,4 +570,11 @@ auto Parser::parse_address_of_expression(int32_t binding_power_min)
 
   return std::make_unique<AddressOfExpr>(token.source_location,
                                          parse_expression(binding_power_min));
+}
+
+auto Parser::parse_string_literal() -> std::unique_ptr<Expression> {
+  auto& token = consume(TokenType::StringLiteral);
+  auto str = std::make_unique<StringLiteralExpr>(token.source_location,
+                                                 std::string_view(token.value));
+  return str;
 }
