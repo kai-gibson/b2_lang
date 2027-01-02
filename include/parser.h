@@ -70,6 +70,8 @@ class Parser {
   auto parse_string_literal() -> std::unique_ptr<Expression>;
   auto parse_index_expr(std::unique_ptr<Expression> lhs)
       -> std::unique_ptr<Expression>;
+  auto parse_binary_literal() -> std::unique_ptr<Expression>;
+  auto parse_hex_literal() -> std::unique_ptr<Expression>;
 
   auto parse_identifier_statement() -> std::unique_ptr<Statement>;
   auto parse_statement() -> std::unique_ptr<Statement>;

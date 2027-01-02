@@ -104,7 +104,46 @@ auto Lexer::peek() -> char {
   return index + 1 < data.size() ? data[index + 1] : '\0';
 }
 
+auto Lexer::parse_binary_literal() -> Token {
+  size_t start = index;
+  auto token_type = TokenType::BinaryLiteral;
+
+  advance();  // '0'
+  advance();  // 'b'
+
+  while (current() == '0' || current() == '1') advance();
+
+  return {token_type, data.substr(start, index - start), token_location};
+}
+
+auto is_hex(char c) -> bool {
+  if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+      (c >= 'A' && c <= 'F')) {
+    return true;
+  }
+
+  return false;
+}
+
+auto Lexer::parse_hex_literal() -> Token {
+  size_t start = index;
+  auto token_type = TokenType::HexLiteral;
+
+  advance();  // '0'
+  advance();  // 'x'
+
+  while (is_hex(current())) advance();
+  return {token_type, data.substr(start, index - start), token_location};
+}
+
 auto Lexer::parse_number() -> Token {
+  if (current() == '0') {
+    if (peek() == 'b') {
+      return parse_binary_literal();
+    } else if (peek() == 'x') {
+      return parse_hex_literal();
+    }
+  }
   size_t start = index;
 
   auto token_type = TokenType::IntLiteral;

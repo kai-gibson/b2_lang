@@ -804,3 +804,27 @@ TEST(ParserTest, ParsesSliceOmittedBothExpr) {
 
   ASSERT_EQ(place->name, "arr");
 }
+
+TEST(ParserTest, ParsesBinaryLiteral) {
+  PARSE_STMT(stmt, R"(
+    num = 0b11111110
+  )");
+
+  auto num_decl = cast_stmt<VariableDeclarationStmt>(stmt.get());
+  ASSERT_EQ(num_decl->value->expr_kind, ExpressionKind::IntLiteral);
+
+  auto int_lit = cast_expr<IntLiteralExpr>(num_decl->value.get());
+  ASSERT_EQ(int_lit->value, 254);
+}
+
+TEST(ParserTest, ParsesHexLiteral) {
+  PARSE_STMT(stmt, R"(
+    num = 0xFE
+  )");
+
+  auto num_decl = cast_stmt<VariableDeclarationStmt>(stmt.get());
+  ASSERT_EQ(num_decl->value->expr_kind, ExpressionKind::IntLiteral);
+
+  auto int_lit = cast_expr<IntLiteralExpr>(num_decl->value.get());
+  ASSERT_EQ(int_lit->value, 254);
+}

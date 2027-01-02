@@ -153,6 +153,10 @@ auto Parser::parse_primary_expression() -> std::unique_ptr<Expression> {
       return parse_float_expression();
     case TokenType::IntLiteral:
       return parse_int_expression();
+    case TokenType::BinaryLiteral:
+      return parse_binary_literal();
+    case TokenType::HexLiteral:
+      return parse_hex_literal();
     case TokenType::LParen:
       return parse_paren_expression();
     case TokenType::Identifier:
@@ -165,6 +169,94 @@ auto Parser::parse_primary_expression() -> std::unique_ptr<Expression> {
       throw ParseError(peek().source_location,
                        "Unexpected primary expression: {}", peek().type);
   }
+}
+
+struct IntResponse {
+  bmp::int128_t value;
+  bool ok;
+};
+
+int binary_to_int(char* str) {
+  char* start = &str[0];
+  int total = 0;
+  while (*start) {
+    total *= 2;
+    if (*start++ == '1') total += 1;
+  }
+
+  return total;
+}
+
+auto binary_string_to_int128(std::string_view str)
+    -> std::optional<bmp::int128_t> {
+  bmp::int128_t value;
+
+  if (str.starts_with("0b")) {
+    str.remove_prefix(2);
+  } else {
+    return std::nullopt;
+  }
+
+  for (auto chr : str) {
+    value *= 2;
+    if (chr == '1') {
+      value += 1;
+    }
+  }
+
+  return value;
+}
+
+auto hex_string_to_int128(std::string_view str)
+    -> std::optional<bmp::int128_t> {
+  bmp::int128_t value;
+
+  if (str.starts_with("0x")) {
+    str.remove_prefix(2);
+  } else {
+    return std::nullopt;
+  }
+
+  for (auto chr : str) {
+    if (chr >= '0' && chr <= '9') {
+      chr = chr - '0';
+    } else if (chr >= 'a' && chr <= 'f') {
+      chr = chr - 'a' + 10;
+    } else if (chr >= 'A' && chr <= 'F') {
+      chr = chr - 'A' + 10;
+    }
+
+    // shift 4 to make space for new digit, and add the 4 bits of the new digit
+    value = (value << 4) | (chr & 0xF);
+  }
+
+  return value;
+}
+
+auto Parser::parse_binary_literal() -> std::unique_ptr<Expression> {
+  auto token = peek();
+  if (auto value = binary_string_to_int128(token.value)) {
+    auto result =
+        std::make_unique<IntLiteralExpr>(peek().source_location, *value);
+    advance();
+    return std::move(result);
+  }
+
+  throw ParseError(token.source_location, "Invalid binary literal: \"{}\"",
+                   token.value);
+}
+
+auto Parser::parse_hex_literal() -> std::unique_ptr<Expression> {
+  auto token = peek();
+  if (auto value = hex_string_to_int128(token.value)) {
+    auto result =
+        std::make_unique<IntLiteralExpr>(peek().source_location, *value);
+    advance();
+    return std::move(result);
+  }
+
+  throw ParseError(token.source_location, "Invalid binary literal: \"{}\"",
+                   token.value);
 }
 
 auto Parser::parse_int_expression() -> std::unique_ptr<Expression> {

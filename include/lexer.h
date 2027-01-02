@@ -80,6 +80,8 @@ class Lexer {
   auto peek() -> char;
 
   auto parse_number() -> Token;
+  auto parse_binary_literal() -> Token;
+  auto parse_hex_literal() -> Token;
   auto parse_string_literal() -> Token;
   auto parse_identifier() -> Token;
   auto parse_symbol() -> Token;

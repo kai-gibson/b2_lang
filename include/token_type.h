@@ -13,6 +13,8 @@ enum class TokenType : int8_t {
   FloatLiteral,
   IntLiteral,
   StringLiteral,
+  BinaryLiteral,
+  HexLiteral,
   Identifier,
   LParen,
   RParen,
