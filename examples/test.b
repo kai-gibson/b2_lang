@@ -1,4 +1,5 @@
+
 func main()
-  slice = "Hello there!"
-  show slice[:5]
+  string = "嗒Kai\n"
+  show string.length
 end

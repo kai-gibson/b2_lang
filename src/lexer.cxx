@@ -1,6 +1,7 @@
 #include "lexer.h"
 
 #include <cctype>
+#include <expected>
 
 #include "compile_error.h"
 
@@ -33,6 +34,66 @@ auto is_symbol_char(char chr) -> bool {
     default:
       return false;
   }
+}
+
+struct UnescapeError {
+  char unknown;
+};
+
+auto unescape_string(std::string string)
+    -> std::expected<std::string, std::string> {
+  std::string output;
+  output.reserve(string.size());
+
+  for (size_t index = 0; index < string.size(); index++) {
+    if (string[index] == '\\') {
+      if (index == string.size() - 1) {
+        return std::unexpected("Invalid character escape, end of literal");
+      }
+
+      index += 1;
+      switch (string[index]) {
+        case '\'':
+          output.push_back('\'');
+          break;
+        case '\"':
+          output.push_back('\"');
+          break;
+        case '\\':
+          output.push_back('\\');
+          break;
+        case 'a':
+          output.push_back('\a');
+          break;
+        case 'b':
+          output.push_back('\b');
+          break;
+        case 'f':
+          output.push_back('\f');
+          break;
+        case 'n':
+          output.push_back('\n');
+          break;
+        case 'r':
+          output.push_back('\r');
+          break;
+        case 't':
+          output.push_back('\t');
+          break;
+        case 'v':
+          output.push_back('\v');
+          break;
+        default:
+          return std::unexpected(std::format(
+              "Invalid character escape sequence, \\{} not recognised",
+              string[index]));
+      }
+    } else {
+      output.push_back(string[index]);
+    }
+  }
+
+  return output;
 }
 
 auto Lexer::current() -> char {
@@ -74,8 +135,12 @@ auto Lexer::parse_string_literal() -> Token {
 
   advance();
   auto string = data.substr(start, index - start - 1);
+  auto unescaped = unescape_string(std::move(string));
+  if (!unescaped.has_value()) {
+    throw LexerError(token_location, "{}", unescaped.error());
+  }
 
-  return {TokenType::StringLiteral, string, location};
+  return {TokenType::StringLiteral, *unescaped, location};
 }
 
 auto Lexer::parse_identifier() -> Token {
